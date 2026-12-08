@@ -78,6 +78,7 @@ button { cursor: pointer; }
 .saved-open:hover { background: var(--soft); }
 .saved-list li.active .saved-open:hover { background: transparent; }
 .saved-open strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.saved-open em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: .88rem; }
 .saved-open span { font-size: .78rem; color: var(--muted); }
 .empty { padding: 14px 16px 18px; color: var(--muted); font-size: .88rem; }
 .side-foot { border-top: 1px solid var(--line); padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px; }

@@ -461,7 +461,7 @@ function renderSaved() {
     dl.innerHTML = `<summary>${esc(lk === '_' ? 'Ohne Land' : LAENDER[lk].name)}<span class="cnt">${total}</span></summary>`;
     const regs = [...rm.keys()].sort((x, y) => (x === '_') - (y === '_') || coll(x, y));
     for (const rk of regs) {
-      const list = rm.get(rk).sort((x, y) => coll(x.name || '', y.name || ''));
+      const list = rm.get(rk).sort((x, y) => coll(x.ort || '', y.ort || '') || coll(x.name || '', y.name || ''));
       const dr = document.createElement('details'); dr.className = 'lvl2'; dr.dataset.key = lk + '|' + rk; dr.open = openSet.has(dr.dataset.key);
       const label = rk === '_' ? (lk === '_' ? 'Ohne Angabe' : `Ohne ${LAENDER[lk].label}`) : rk;
       dr.innerHTML = `<summary>${esc(label)}<span class="cnt">${list.length}</span></summary>`;
@@ -471,7 +471,7 @@ function renderSaved() {
         if (s.id === state.g.id) li.className = 'active';
         const n = (s.bells || []).length;
         const when = s.updatedAt ? new Date(s.updatedAt).toLocaleDateString('de-CH') : '';
-        li.innerHTML = `<button type="button" class="saved-open"><strong>${esc(s.name || 'Ohne Namen')}</strong><span>${esc(s.ort ? s.ort + ' · ' : '')}${n} ${n === 1 ? 'Glocke' : 'Glocken'}${when ? ' · ' + when : ''}</span></button><button type="button" class="icon-btn" title="Geläut löschen">Löschen</button>`;
+        li.innerHTML = `<button type="button" class="saved-open"><strong>${esc(s.ort || s.name || 'Ohne Namen')}</strong>${s.ort && s.name ? `<em>${esc(s.name)}</em>` : ''}<span>${n} ${n === 1 ? 'Glocke' : 'Glocken'}${when ? ' · ' + when : ''}</span></button><button type="button" class="icon-btn" title="Geläut löschen">Löschen</button>`;
         li.children[0].onclick = () => openSaved(s);
         li.children[1].onclick = (e) => armButton(e.currentTarget, 'Sicher?', () => deleteSaved(s));
         ul.appendChild(li);
