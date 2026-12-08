@@ -1,7 +1,7 @@
 // Offline-Cache für die Geläut-Erfassung
 // Bei jeder Änderung VERSION hochzählen und in index.html bei allen ?v= gleich setzen.
 // Bei neuen oder umbenannten Dateien zusätzlich die Liste ergänzen.
-const VERSION = '27';
+const VERSION = '28';
 const CACHE = 'gelaeut-v' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',

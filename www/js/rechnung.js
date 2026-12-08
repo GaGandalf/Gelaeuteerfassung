@@ -168,6 +168,14 @@ function toneParts(name, k = SW.cur) {
   const d = m[2] ? Number(m[2]) : 0;
   return { t: tnK(m[1], k), d: d > 0 ? '+' + d : d < 0 ? '-' + Math.abs(d) : '±0' };
 }
+// Ton eines Tabellenindex, um h Halbtöne umbenannt; die Abweichung (1/16) wird angepasst: 'c5 -8' mit h = −1 → 'h4 +8'
+function toneShift(idx, h) {
+  if (!h || idx === null || idx === undefined) return DATA.tones[idx] || '';
+  const p = DATA.anchor - idx, s = Math.round(p / 16) + h, d = p - 16 * s, j = DATA.anchor - 16 * s;
+  if (j < 0 || j >= DATA.tones.length) return DATA.tones[idx];
+  const base = baseTone(DATA.tones[j]);
+  return d ? `${base} ${d > 0 ? '+' : ''}${d}` : base;
+}
 function toneLabel(name, k = SW.cur) { const p = toneParts(name, k); return p.d ? `${p.t} ${p.d}` : p.t; }
 function tnK(name, k) {
   if (!name) return '';
