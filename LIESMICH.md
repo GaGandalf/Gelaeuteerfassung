@@ -36,7 +36,8 @@ Unter den Geläut-Angaben wählt man die Art der Erfassung (wird pro Geläut ges
      zusammenfassen, z. B. `3 → 1+4 → 2`) oder unbekannt (Nummerierung nach Tonhöhe).
   2. **Aufnahme:** aufnehmen oder Datei laden (auch Video). Die Aufnahme muss vor der ersten Glocke beginnen; zwischen den
      Einsätzen sollten etwa 5 Sekunden liegen. Die App sucht genau so viele Einsätze, wie der Läuteplan vorgibt; die Marken
-     lassen sich auf der Wellenform verschieben.
+     lassen sich auf der Wellenform verschieben. Den **Beginn der Auswertung** kann man nachträglich nach hinten
+     schieben (Griff „Beginn“ unten an der Wellenform oder Feld „Auswertung ab“), wenn vorher Störendes aufgenommen wurde.
   3. **Ergebnis:** Oktave je Glocke. Passt die Tonhöhe nicht zur Nummer, erscheint ein Hinweis. Ein Tipp auf eine Zeile zeigt,
      was mit diesem Einsatz neu dazukam; dort kann man eine andere Spitze wählen. **Als Glocken übernehmen** trägt die Oktaven ein.
 

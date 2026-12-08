@@ -85,7 +85,9 @@ const GE = (() => {
   // ----- Wellenform mit verschiebbaren Einsatzmarken -----
   const wave = (() => {
     const canvas = $('ge_wave'), ctx = canvas.getContext('2d');
-    let data = null, sr = 8000, W = 0, H = 0, dpr = 1, env = null, marks = [], labels = [], segs = [], drag = -1, dragX = 0;
+    let data = null, sr = 8000, W = 0, H = 0, dpr = 1, env = null, marks = [], labels = [], segs = [], drag = -1, dragX = 0, start = 0;
+    const GRIP = 20; // Höhe des Griffs „Beginn“ am unteren Rand
+    const START = -2; // drag-Wert für den Beginn-Griff
     const css = (n) => getComputedStyle(canvas).getPropertyValue(n).trim();
     const dur = () => (data ? data.length / sr : 1);
     const xOf = (t) => (t / dur()) * W, tOf = (x) => Math.max(0, Math.min(dur(), (x / W) * dur()));
@@ -113,6 +115,15 @@ const GE = (() => {
       ctx.fillStyle = css('--muted'); ctx.font = '10px ' + css('--f-mono'); ctx.textBaseline = 'bottom';
       const d = dur(), step = [5, 10, 15, 30, 60, 120].find((v) => (d / v) * 46 <= W) || 300;
       for (let t = step; t < d; t += step) { const x = xOf(t); ctx.fillRect(x, H - 4, 1, 4); ctx.fillText(t + ' s', x + 2, H - 4); }
+      // Beginn der Auswertung: Teil davor abgedunkelt, Griff unten
+      const sx = Math.round(drag === START ? dragX : xOf(start)) + 0.5;
+      ctx.fillStyle = css('--bg'); ctx.globalAlpha = .85; ctx.fillRect(0, top, sx, H - top); ctx.globalAlpha = 1;
+      ctx.strokeStyle = css('--ink'); ctx.lineWidth = drag === START ? 2 : 1.5; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(sx, top); ctx.lineTo(sx, H); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = '600 11px ' + css('--f-mono'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      const gt = '▸ Beginn', gw = ctx.measureText(gt).width + 12, gx = Math.min(W - gw, Math.max(0, sx - 1));
+      ctx.fillStyle = css('--ink'); ctx.fillRect(gx, H - GRIP, gw, GRIP);
+      ctx.fillStyle = css('--bg'); ctx.fillText(gt, gx + 6, H - GRIP / 2);
       ctx.font = '600 11px ' + css('--f-mono'); ctx.textBaseline = 'top';
       let lastR = -Infinity;
       marks.forEach((t, i) => {
@@ -130,23 +141,35 @@ const GE = (() => {
       });
     }
     const localX = (e) => e.clientX - canvas.getBoundingClientRect().left;
-    const near = (x) => { let best = -1, bd = 22; marks.forEach((t, i) => { const d = Math.abs(xOf(t) - x); if (d < bd) { bd = d; best = i; } }); return best; };
+    const localY = (e) => e.clientY - canvas.getBoundingClientRect().top;
+    const nearStart = (x, y) => y >= H - GRIP - 4 && x >= xOf(start) - 16 && x <= xOf(start) + 80;
+    const near = (x, y) => {
+      if (y !== undefined && nearStart(x, y)) return START;
+      let best = -1, bd = 22; marks.forEach((t, i) => { const d = Math.abs(xOf(t) - x); if (d < bd) { bd = d; best = i; } });
+      if (best < 0 && y !== undefined && Math.abs(xOf(start) - x) < 14) return START;
+      return best;
+    };
     canvas.addEventListener('pointerdown', (e) => {
       if (!data) return;
-      const i = near(localX(e)); if (i < 0) return;
+      const i = near(localX(e), localY(e)); if (i === -1) return;
       try { canvas.setPointerCapture(e.pointerId); } catch {}
       drag = i; dragX = localX(e); draw(); e.preventDefault();
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (drag >= 0) { dragX = Math.max(0, Math.min(W, localX(e))); draw(); $('ge_waveInfo').textContent = `Einsatz ${drag + 1}: ${tOf(dragX).toFixed(1)} s`; return; }
-      if (data) canvas.style.cursor = near(localX(e)) >= 0 ? 'ew-resize' : '';
+      if (drag !== -1) { dragX = Math.max(0, Math.min(W, localX(e))); draw(); $('ge_waveInfo').textContent = drag === START ? `Beginn: ${tOf(dragX).toFixed(1)} s` : `Einsatz ${drag + 1}: ${tOf(dragX).toFixed(1)} s`; return; }
+      if (data) canvas.style.cursor = near(localX(e), localY(e)) !== -1 ? 'ew-resize' : '';
     });
     const end = (e, cancel) => {
-      if (drag < 0) return;
+      if (drag === -1) return;
       const i = drag; drag = -1;
       if (cancel) { draw(); return; }
+      if (i === START) {
+        const t = Math.round(Math.max(0, Math.min(dur() - 6, tOf(dragX))) * 10) / 10;
+        if (t !== start) { start = t; draw(); onStart(t); } else draw();
+        return;
+      }
       // Reihenfolge der Einsätze bleibt erhalten: zwischen den Nachbarn (mind. 1 s Abstand)
-      const lo = i > 0 ? marks[i - 1] + 1 : 0, hi = i + 1 < marks.length ? marks[i + 1] - 1 : dur() - 1;
+      const lo = i > 0 ? marks[i - 1] + 1 : start, hi = i + 1 < marks.length ? marks[i + 1] - 1 : dur() - 1;
       const t = Math.round(Math.max(lo, Math.min(hi, tOf(dragX))) * 10) / 10;
       if (t !== marks[i]) { marks[i] = t; draw(); onMove(marks.slice()); } else draw();
     };
@@ -156,13 +179,15 @@ const GE = (() => {
     return {
       set(d, rate) { data = d; sr = rate; env = null; draw(); },
       setMarks(m, l, s) { marks = m.slice(); labels = l || []; segs = s || []; draw(); },
+      setStart(t) { start = t || 0; draw(); },
     };
   })();
 
   // ----- Datei / Aufnahme auswerten -----
   function busy(on) { $('ge_busy').hidden = !on; }
   function use(samples, sr, name) {
-    cur = { g: state.g, samples, sr, name, P: null };
+    cur = { g: state.g, samples, sr, name, P: null, start: 0 };
+    wave.setStart(0); renderStart();
     $('ge_waveBox').hidden = false; $('ge_play').hidden = false;
     $('ge_info').innerHTML = `<strong>${esc(name)}</strong> · ${fmtT(samples.length / sr)}`;
     wave.setMarks([], [], []);
@@ -181,8 +206,8 @@ const GE = (() => {
     if (VG.planProblem(plan())) { renderResult(); return; }
     busy(true);
     setTimeout(() => {
-      const O = VG.findOnsets(a.P, VG.stepCount(plan()));
-      evaluate(O.onsets, O.guessed.some(Boolean));
+      const st = a.start || 0, O = VG.findOnsets(VG.trim(a.P, st), VG.stepCount(plan()));
+      evaluate(O.onsets.map((t) => Math.round((t + st) * 10) / 10), O.guessed.some(Boolean));
     }, 30);
   }
   function evaluate(onsets, guessed) {
@@ -190,10 +215,11 @@ const GE = (() => {
     busy(true);
     setTimeout(() => {
       const groups = VG.groupsOf(plan());
-      const steps = VG.analyzeSteps(a.P, onsets, groups ? groups.map((g) => g.length) : null);
+      const st = a.start || 0, r1 = (t) => Math.round((t + st) * 10) / 10;
+      const steps = VG.analyzeSteps(VG.trim(a.P, st), onsets.map((t) => Math.max(0, t - st)), groups ? groups.map((g) => g.length) : null);
       ge().ana = {
-        file: a.name, dur: Math.round(a.P.dur * 10) / 10, date: Date.now(), sig: sigOf(plan()), onsets, fix: {},
-        steps: steps.map((s) => ({ t: s.t, seg: s.seg, chosen: s.chosen.map(({ f, gain, score }) => ({ f, gain, score })), unsure: s.unsure, spek: Spectrum.pack(s.spec, {}, VG.FMAX * 1.15) })),
+        file: a.name, dur: Math.round(a.P.dur * 10) / 10, date: Date.now(), sig: sigOf(plan()), start: st, onsets, fix: {},
+        steps: steps.map((s) => ({ t: r1(s.t), seg: s.seg.map(r1), chosen: s.chosen.map(({ f, gain, score }) => ({ f, gain, score })), unsure: s.unsure, spek: Spectrum.pack(s.spec, {}, VG.FMAX * 1.15) })),
       };
       busy(false); detailStep = -1;
       changed(); renderResult();
@@ -201,6 +227,19 @@ const GE = (() => {
     }, 30);
   }
   function onMove(onsets) { evaluate(onsets, false); }
+  // Beginn der Auswertung ändern: Einsätze neu suchen
+  function onStart(t) { const a = audio(); if (!a) return; a.start = t; renderStart(); detect(); }
+  function renderStart() {
+    const a = audio(), st = a ? a.start || 0 : 0;
+    $('ge_start').value = st ? st.toFixed(1) : '0';
+    $('ge_startReset').disabled = !st;
+  }
+  $('ge_start').addEventListener('change', (e) => {
+    const a = audio(); if (!a || !a.P) return;
+    let t = Math.round(Math.max(0, Math.min(a.P.dur - 6, parseFloat(String(e.target.value).replace(',', '.')) || 0)) * 10) / 10;
+    wave.setStart(t); onStart(t);
+  });
+  $('ge_startReset').onclick = () => { wave.setStart(0); onStart(0); };
 
   async function load(file) {
     $('ge_info').innerHTML = `<strong>${esc(file.name)}</strong> wird gelesen …`;
@@ -254,7 +293,7 @@ const GE = (() => {
       $('ge_waveInfo').textContent = '';
     }
     if (!ana) { $('ge_detail').hidden = true; return; }
-    if (!a) $('ge_info').innerHTML = `Gespeichert: <strong>${esc(ana.file || 'Aufnahme')}</strong> · Einsätze bei ${ana.onsets.map((t) => t.toFixed(1)).join(', ')} s. Um Marken zu verschieben, die Aufnahme erneut laden.`;
+    if (!a) $('ge_info').innerHTML = `Gespeichert: <strong>${esc(ana.file || 'Aufnahme')}</strong>${ana.start ? ` · ausgewertet ab ${ana.start.toFixed(1)} s` : ''} · Einsätze bei ${ana.onsets.map((t) => t.toFixed(1)).join(', ')} s. Um Marken zu verschieben, die Aufnahme erneut laden.`;
     const warn = [];
     if (!R) warn.push('Läuteplan unvollständig – siehe oben.');
     else {
@@ -392,7 +431,7 @@ const GE = (() => {
     stopPlay();
     const a = audio();
     $('ge_waveBox').hidden = !a; $('ge_play').hidden = !a;
-    if (a) { wave.set(a.P ? a.P.x : a.samples, a.P ? a.P.sr : a.sr); $('ge_info').innerHTML = `<strong>${esc(a.name)}</strong> · ${fmtT(a.samples.length / a.sr)}`; }
+    if (a) { wave.set(a.P ? a.P.x : a.samples, a.P ? a.P.sr : a.sr); wave.setStart(a.start); renderStart(); $('ge_info').innerHTML = `<strong>${esc(a.name)}</strong> · ${fmtT(a.samples.length / a.sr)}`; }
     else $('ge_info').innerHTML = 'Aufnahme des Einläutens (WAV, MP3, M4A, auch Video) hierher ziehen oder wählen. Die Datei wird nur auf diesem Gerät ausgewertet.';
     detailStep = -1; detailBell = null;
     renderPlan(); renderResult();

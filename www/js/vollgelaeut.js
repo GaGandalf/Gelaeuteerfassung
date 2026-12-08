@@ -74,6 +74,16 @@ const VG = (() => {
     return { x: d.x, sr: d.sr, dur: d.x.length / d.sr, frames, times, df, k0, N };
   }
 
+  // Auswertung erst ab t0 (Sekunden): Teil davor weglassen; Zeiten im Ergebnis sind relativ zu t0
+  function trim(P, t0) {
+    if (!(t0 > 0)) return P;
+    const hop = Math.round(HOP * P.sr), s0 = Math.round(t0 * P.sr), j0 = Math.ceil(s0 / hop);
+    return {
+      ...P, x: P.x.subarray(s0), dur: Math.max(0, P.dur - t0),
+      frames: P.frames.slice(j0), times: P.times.slice(j0).map((t) => t - t0),
+    };
+  }
+
   // Neuheit je Zeitpunkt: Anteil der Frequenzen, die danach deutlich lauter sind als in den 8 s davor
   function novelty(P) {
     const { frames } = P, T = frames.length, nb = frames[0] ? frames[0].length : 0;
@@ -265,6 +275,6 @@ const VG = (() => {
     return { bells: res, warnings };
   }
 
-  return { prepare, findOnsets, analyzeSteps, groupsOf, stepCount, planProblem, assign, FMIN, FMAX };
+  return { prepare, trim, findOnsets, analyzeSteps, groupsOf, stepCount, planProblem, assign, FMIN, FMAX };
 })();
 if (typeof window !== 'undefined') window.VG = VG;

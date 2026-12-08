@@ -436,3 +436,7 @@ table { border-collapse: collapse; width: 100%; }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: up .18s ease-out; } @keyframes up { from { transform: translate(-50%, 8px); opacity: 0; } } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 640px) { .ge-tab .tag { font-size: .62rem; padding: 1px 5px; } .ge-tab th, .ge-tab td { padding: 6px 4px; } }
+.ge-start { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 8px; font-size: .84rem; }
+.ge-start label { color: var(--muted); }
+.ge-start .unit .in { width: 96px; padding: 4px 26px 4px 8px; }
+.ge-start .unit em { right: 8px; }
