@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Geläut">
-<link rel="stylesheet" href="css/app.css?v=20">
+<link rel="stylesheet" href="css/app.css?v=21">
 </head>
 <body>
 <div class="wrap">
@@ -190,15 +190,21 @@
           </div>
 
           <div class="ge-wave" id="ge_waveBox" hidden>
-            <div class="wave-head"><span>Einsätze: Marken mit der Maus oder dem Finger verschieben.</span><span id="ge_waveInfo" class="mono"></span></div>
+            <div class="wave-head"><span>Einsätze (gelb) und Beginn der Auswertung (Griff unten) mit der Maus oder dem Finger verschieben.</span><span id="ge_waveInfo" class="mono"></span></div>
             <div class="chart-box">
               <canvas id="ge_wave" aria-label="Wellenform mit den Einsätzen der Glocken"></canvas>
               <div class="busy" id="ge_busy" hidden>Werte das Geläut aus …</div>
             </div>
+            <div class="ge-start">
+              <label for="ge_start">Auswertung ab</label>
+              <span class="unit"><input class="in mono" id="ge_start" inputmode="decimal" value="0"><em>s</em></span>
+              <button class="btn small ghost" id="ge_startReset" type="button" disabled>Ab Anfang</button>
+              <small class="dim">Alles davor (z. B. Gespräche, Vorläuten) wird nicht ausgewertet.</small>
+            </div>
           </div>
           <details class="help">
             <summary>Tipps für die Aufnahme</summary>
-            <p>Die Aufnahme muss <b>vor der ersten Glocke</b> beginnen (oder mit ihr). Zwischen zwei Einsätzen sollten mindestens etwa 5 Sekunden liegen. Ein Video mit Ton geht auch. Am besten etwas Abstand zum Turm halten, damit nichts übersteuert.</p>
+            <p>Die Aufnahme muss <b>vor der ersten Glocke</b> beginnen (oder mit ihr). Liegt vorher etwas Störendes, den Beginn der Auswertung einfach nach hinten schieben. Zwischen zwei Einsätzen sollten mindestens etwa 5 Sekunden liegen. Ein Video mit Ton geht auch. Am besten etwas Abstand zum Turm halten, damit nichts übersteuert.</p>
             <p>Die Tonhöhe wird auf etwa ±1–2 Sechzehntel genau bestimmt; die schwingenden Glocken verschmieren den Ton etwas. Für alle Teiltöne einer Glocke die Einzelglocken-Erfassung verwenden.</p>
           </details>
         </div>
@@ -419,19 +425,19 @@
 
 <!-- Reihenfolge wichtig: Daten → Rechnung → Bausteine → Oberfläche → Start.
      ?v= muss zu VERSION in sw.js passen, damit nie alte und neue Dateien gemischt werden. -->
-<script src="jszip.min.js?v=20"></script>
-<script src="js/daten.js?v=20"></script>
-<script src="js/rechnung.js?v=20"></script>
-<script src="js/motive.js?v=20"></script>
-<script src="js/spektrum.js?v=20"></script>
-<script src="js/aufnahme.js?v=20"></script>
-<script src="js/vollgelaeut.js?v=20"></script>
-<script src="js/app.js?v=20"></script>
-<script src="js/export.js?v=20"></script>
-<script src="js/dropbox.js?v=20"></script>
-<script src="js/klanganalyse.js?v=20"></script>
-<script src="js/gesamt.js?v=20"></script>
-<script src="js/start.js?v=20"></script>
+<script src="jszip.min.js?v=21"></script>
+<script src="js/daten.js?v=21"></script>
+<script src="js/rechnung.js?v=21"></script>
+<script src="js/motive.js?v=21"></script>
+<script src="js/spektrum.js?v=21"></script>
+<script src="js/aufnahme.js?v=21"></script>
+<script src="js/vollgelaeut.js?v=21"></script>
+<script src="js/app.js?v=21"></script>
+<script src="js/export.js?v=21"></script>
+<script src="js/dropbox.js?v=21"></script>
+<script src="js/klanganalyse.js?v=21"></script>
+<script src="js/gesamt.js?v=21"></script>
+<script src="js/start.js?v=21"></script>
 <script>
   // Offline-Cache für die Web-App (nicht in der Android-App)
   if ('serviceWorker' in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
