@@ -76,7 +76,7 @@ Beim ersten Verbinden werden die Geläute des Geräts hochgeladen und die der an
 **Android – als App (APK):** Auf dem Handy die Release-Seite öffnen, `Gelaeut-Erfassung.apk` herunterladen und öffnen.
 Beim ersten Mal fragt Android, ob Installationen aus dieser Quelle erlaubt sind – zustimmen.
 
-**Updates der App:** Die APK wird mit einem festen Schlüssel signiert, der als Secret `ANDROID_DEBUG_KEYSTORE` (Keystore als Base64) im GitHub-Repository hinterlegt ist (Settings → Secrets and variables → Actions). Dadurch lässt sich jede neue Version einfach über die alte installieren; die Daten bleiben erhalten. Fehlt das Secret, signiert der Build mit einem zufälligen Schlüssel – dann muss die alte App vor dem Update deinstalliert werden (vorher Geläute über Dropbox oder „JSON sichern“ sichern). Den Keystore gut aufbewahren: Geht er verloren, ist mit einem neuen Schlüssel einmalig eine Neuinstallation nötig.
+**Updates der App:** Die APK wird mit einem festen Schlüssel signiert, der als Secret `ANDROID_DEBUG_KEYSTORE` (Keystore als Base64) im GitHub-Repository hinterlegt ist (Settings → Secrets and variables → Actions). Der Build signiert die fertige APK damit und bricht ab, wenn ihr Fingerabdruck nicht zum Schlüssel passt. Dadurch lässt sich jede neue Version einfach über die alte installieren; die Daten bleiben erhalten. Fehlt das Secret, signiert der Build mit einem zufälligen Schlüssel – dann muss die alte App vor dem Update deinstalliert werden (vorher Geläute über Dropbox oder „JSON sichern“ sichern). Den Keystore gut aufbewahren: Geht er verloren, ist mit einem neuen Schlüssel einmalig eine Neuinstallation nötig.
 
 **Android – als Web-App:** Website in Chrome öffnen → Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
 

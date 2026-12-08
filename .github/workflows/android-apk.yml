@@ -11,6 +11,9 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-24.04
+    env:
+      KS_PASS: android
+      KS_ALIAS: androiddebugkey
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -37,24 +40,36 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           grep -q RECORD_AUDIO $M || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n</manifest>#' $M
           grep -n "uses-permission" $M
-      - name: Fester Signierschlüssel (damit Updates sich drüber installieren lassen)
+      # Fester Schlüssel, damit sich jede Version über die alte installieren lässt
+      - name: Signierschlüssel bereitstellen
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
         run: |
-          mkdir -p ~/.android
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-            keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -i "SHA-256" || true
-          else
+          if [ -z "$KEYSTORE_B64" ]; then
             echo "::warning::Secret ANDROID_DEBUG_KEYSTORE fehlt – die App wird mit einem zufälligen Schlüssel signiert und lässt sich nicht als Update installieren."
+            exit 0
           fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/app.keystore"
+          echo "KS=$RUNNER_TEMP/app.keystore" >> "$GITHUB_ENV"
       - name: APK bauen
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          SIGN=()
+          [ -n "$KS" ] && SIGN=(-Pandroid.injected.signing.store.file="$KS" -Pandroid.injected.signing.store.password="$KS_PASS"
+            -Pandroid.injected.signing.key.alias="$KS_ALIAS" -Pandroid.injected.signing.key.password="$KS_PASS")
+          ./gradlew assembleDebug "${SIGN[@]}" --no-daemon --stacktrace
       - name: APK umbenennen
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Gelaeut-Erfassung.apk
+      - name: Signatur prüfen
+        if: env.KS != ''
+        run: |
+          fp() { sed -n 's/.*SHA-\?256[^:]*: *//p' | head -1; }
+          WANT=$(keytool -list -keystore "$KS" -storepass "$KS_PASS" -alias "$KS_ALIAS" | fp)
+          GOT=$(keytool -printcert -jarfile Gelaeut-Erfassung.apk | fp)
+          rm -f "$KS"
+          echo "Schlüssel: $WANT"; echo "APK:       $GOT"
+          if [ -z "$WANT" ] || [ "$WANT" != "$GOT" ]; then echo "::error::APK ist nicht mit dem festen Schlüssel signiert"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: Gelaeut-Erfassung-APK
