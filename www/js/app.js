@@ -359,6 +359,11 @@ function einShift(s0, q) {
   const h = (((7 * q - SW.pcOf(s0) + 1) % 12) + 12) % 12 - 1;   // Halbton von q = 7q mod 12
   return h <= 1 ? h : null;
 }
+// Halbtonverschiebung einer Glocke des Geläuts aus ihrer Sonderauswahl (für den Rippen-Schlagton in computeBell)
+window.nomShift = (b, idx) => {
+  const i = state.g ? state.g.bells.indexOf(b) : -1;
+  return i < 0 ? 0 : einShift(semitoneOfIdx(idx), (state.g.schreib?.ein || {})[i + 1]) ?? 0;
+};
 // Schlagton der Glocke i im Datenformat, mit der Halbtonverschiebung der Sonderauswahl
 const nomTon = (r, i) => (SCH.hs[i] ? toneShift(r.rows.nominal.idx, SCH.hs[i]) : r.rows.nominal.ton);
 function schreibInfo(mit = motivGlocken().mit) {
