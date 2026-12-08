@@ -440,3 +440,5 @@ table { border-collapse: collapse; width: 100%; }
 .ge-start label { color: var(--muted); }
 .ge-start .unit .in { width: 96px; padding: 4px 26px 4px 8px; }
 .ge-start .unit em { right: 8px; }
+.ge-zoom { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ge-wave .wave-head { align-items: center; }
