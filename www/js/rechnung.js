@@ -101,10 +101,66 @@ function computeBell(bell, a1) {
   return { rows, rs, schlagton, autoSchlag, ripKg, ripGroup, ripD, range, klasse, I };
 }
 
+// ===== Einheitliche Schreibweise (Kreuz- oder b-Namen) je Geläut =====
+// Quintenzirkel als Linie: q = 0 → c, 1 → g, … 7 → cis; −1 → f, −2 → b, … −7 → ces.
+// Ein Fenster aus 12 aufeinanderfolgenden q [k, k+11] gibt jedem Halbton genau einen Namen.
+const SW = (() => {
+  const LET = ['f', 'c', 'g', 'd', 'a', 'e', 'h'], NAT = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, h: 11 };
+  const FLAT = { c: 'ces', d: 'des', e: 'es', f: 'fes', g: 'ges', a: 'as', h: 'b' };
+  const COMMON = new Set(['cis', 'es', 'fis', 'as', 'b']);
+  const mod = (a, n) => ((a % n) + n) % n;
+  const info = (q) => {
+    const l = LET[mod(q + 1, 7)], acc = Math.floor((q + 1) / 7);
+    const name = acc === 0 ? l : acc === 1 ? l + 'is' : acc === -1 ? FLAT[l] : null;
+    return { q, name, acc, pc: mod(7 * q, 12), lpc: NAT[l] };
+  };
+  const ALL = []; for (let q = -8; q <= 12; q++) ALL.push(info(q));
+  const BY_NAME = Object.fromEntries(ALL.map((x) => [x.name, x]));
+  const qIn = (pc, k) => ALL.find((x) => x.pc === pc && x.q >= k && x.q <= k + 11);
+  // Namen für einen Halbton, die eine Bezugsglocke tragen darf (ohne fes/his)
+  const choices = (pc) => ALL.filter((x) => x.pc === pc && x.q >= -7 && x.q <= 11);
+  // Bestes Fenster für die Halbtöne der Glocken; ref = q der massgebenden Glocke (oder null)
+  function windowFor(pcs, ref = null) {
+    let best = null;
+    for (let k = -7; k <= 0; k++) {
+      if (ref !== null && (ref < k || ref > k + 11)) continue;
+      const qs = pcs.map((pc) => qIn(pc, k));
+      const score = [
+        pcs.length ? Math.max(...qs.map((x) => x.q)) - Math.min(...qs.map((x) => x.q)) : 0,
+        qs.reduce((a, x) => a + Math.abs(x.acc), 0),
+        -qs.filter((x) => COMMON.has(x.name)).length,
+        Math.abs(k + 4),
+      ];
+      const d = best ? score.findIndex((v, i) => v !== best.score[i]) : 0;
+      if (!best || (d >= 0 && score[d] < best.score[d])) best = { k, score };
+    }
+    return best ? best.k : null;
+  }
+  // Ein Tonname im Datenformat (z. B. 'ais4', 'B1', 'H') in der Schreibweise des Fensters k
+  function token(tok, k) {
+    const m = tok.match(/^([A-Za-z]+)(\d?)$/); if (!m) return tok;
+    const up = m[1][0] !== m[1][0].toLowerCase(), x = BY_NAME[m[1].toLowerCase()];
+    if (!x || (!up && m[2] === '')) return tok;
+    const o = up ? 2 - Number(m[2] || 0) : Number(m[2]) + 3;           // Oktave (c' = 4)
+    const abs = 12 * o + x.lpc + x.acc, y = qIn(x.pc, k);
+    const o2 = Math.round((abs - y.lpc - y.acc) / 12);
+    if (o2 >= 3) return y.name + (o2 - 3);
+    const n = y.name[0].toUpperCase() + y.name.slice(1);
+    return n + (o2 === 2 ? '' : String(2 - o2));
+  }
+  function spell(name, k) {
+    if (k === null || k === undefined) return name;
+    return String(name).replace(/([A-Za-z]+\d?)(?:\/[A-Za-z]+\d?)?/g, (all, a) => token(a, k));
+  }
+  return { windowFor, spell, choices, qOf: (pc, k) => qIn(pc, k).q, pcOf: (s) => mod(9 + s, 12), nameOf: (q) => info(q).name, cur: null };
+})();
+
 // Anzeige der Tonnamen mit Oktavstrichen: gis0/as0 → gis°/as°, g1 → g', g2 → g'', A1 → A₁
-function tn(name) {
+// Doppelnamen werden nach der aktuellen Schreibweise (SW.cur) vereinheitlicht.
+function tn(name) { return name ? tnK(name, SW.cur) : ''; }
+function tnK(name, k) {
   if (!name) return '';
-  return String(name).replace(/([A-Za-z]+)(\d)/g, (m, n, d) => {
+  return SW.spell(String(name), k).replace(/([A-Za-z]+)(\d)/g, (m, n, d) => {
     if (n[0] === n[0].toUpperCase()) return n + (d === '1' ? '₁' : d === '2' ? '₂' : d === '0' ? '' : d);
     return n + (d === '0' ? '°' : "'".repeat(Number(d)));
   });

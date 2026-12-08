@@ -45,6 +45,8 @@ Unter den Geläut-Angaben wählt man die Art der Erfassung (wird pro Geläut ges
      was mit diesem Einsatz neu dazukam; dort kann man eine andere Spitze wählen. **Als Glocken übernehmen** trägt die Oktaven ein.
 
 Die Motiverkennung läuft in beiden Arten; im Gesamtgeläut zeigt sie schon vor dem Übernehmen eine Vorschau.
+
+**Schreibweise der Töne:** Alle Tonnamen eines Geläuts werden einheitlich geschrieben – entweder mit Kreuz (ais° cis′ dis′ fis′) oder mit b (b° des′ es′ ges′). Automatisch wählt die App die Schreibweise mit den wenigsten Vorzeichen. Nach der Analyse lässt sich im Feld „Läutemotiv“ unter **Schreibweise nach** eine massgebende Glocke wählen und festlegen, wie diese heisst (z. B. b° oder ais°, h° oder ces′); alle anderen Töne richten sich danach. Die Wahl wird mit dem Geläut gespeichert.
 Genauigkeit im Gesamtgeläut etwa ±1–2 Sechzehntel (die schwingenden Glocken verschmieren den Ton leicht).
 
 ## Geläute über Dropbox abgleichen
