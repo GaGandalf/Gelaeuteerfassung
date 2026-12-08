@@ -76,7 +76,9 @@ function computeBell(bell, a1) {
   const fN = rows.nominal.measured;
   const I = num(bell.korrektur) ?? 1;
   const rs = D && fN ? (D * fN * I) / 3875 - 100 : null;
-  const autoSchlag = baseTone(rows.nominal.ton);
+  // Automatischer Schlagton für die Rippe; folgt einer Sonderauswahl ±1 Halbton (window.nomShift, app.js)
+  const h = nOk && typeof window !== 'undefined' && window.nomShift ? window.nomShift(bell, nIdx) : 0;
+  const autoSchlag = baseTone(h ? toneShift(nIdx, h) : rows.nominal.ton);
   const schlagton = bell.schlagton || (DATA.rip.tones.includes(autoSchlag) ? autoSchlag : '');
   let ripKg = null, ripGroup = null, ripD = null;
   if (rs !== null && schlagton && DATA.rip.kg[schlagton]) {
