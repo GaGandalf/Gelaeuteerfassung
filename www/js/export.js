@@ -184,7 +184,7 @@ $('jsonIn').addEventListener('change', async (e) => {
     const j = JSON.parse(await file.text());
     const g = j.gelaeut || j;
     if (!Array.isArray(g.bells)) throw new Error('format');
-    state.g = { id: null, name: g.name || '', land: g.land || '', region: g.region || '', ort: g.ort || '', a1: g.a1 || 435, bells: g.bells.map((b) => ({ ...newBell(), ...b, f: { ...newBell().f, ...(b.f || {}) } })) };
+    state.g = gelaeutFrom(g);
     state.sel = 0; state.dirty = true; renderAll();
     toast('Geläut geladen. Mit „Geläut speichern“ in die Liste übernehmen.');
   } catch { toast('Die Datei ist kein gültiges Geläut (JSON).'); }

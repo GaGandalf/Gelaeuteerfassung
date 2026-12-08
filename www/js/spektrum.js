@@ -108,7 +108,7 @@ const Spectrum = (() => {
     for (let i = 0; i < bin.length; i++) db[i] = -bin.charCodeAt(i) / 2;
     return { spec: { db, df: o.df, off: o.off || 0, sr: o.sr, N: o.N, frames: o.frames }, peaks: (o.pk || []).map(([f, d, p]) => ({ f, db: d, prom: p })) };
   }
-  return { analyze, findPeaks, dbAt, demoBell, pack, unpack };
+  return { fft, analyze, findPeaks, dbAt, demoBell, pack, unpack };
 })();
 
 // ===== Darstellung (mit Zoom) =====
