@@ -15,7 +15,16 @@ function newBell() {
   return { name: '', gussjahr: '', giesser: '', durchmesser: '', gewicht: '', korrektur: '1', schlagton: '', f: Object.fromEntries(PKEYS.map((k) => [k, ''])) };
 }
 function newGelaeut() {
-  return { id: null, name: '', land: 'CH', region: '', ort: '', a1: 435, bells: [newBell()] };
+  return { id: null, name: '', land: 'CH', region: '', ort: '', a1: 435, erfassung: 'einzel', bells: [newBell()] };
+}
+// Geläut aus gespeicherten Daten (Gerät, Dropbox, JSON) für die Bearbeitung aufbauen
+function gelaeutFrom(s, id = null) {
+  const bells = s.bells && s.bells.length ? s.bells : [newBell()];
+  return {
+    id, name: s.name || '', land: s.land || '', region: s.region || '', ort: s.ort || '', a1: s.a1 || 435,
+    erfassung: s.erfassung === 'gesamt' ? 'gesamt' : 'einzel', ...(s.gesamt ? { gesamt: clone(s.gesamt) } : {}),
+    bells: bells.map((b) => ({ ...newBell(), ...clone(b), f: { ...newBell().f, ...(b.f || {}) } })),
+  };
 }
 function demoGelaeut() {
   const base = { unterton: 193.2, prime: 389.1, terz: 462.5, quinte: 578, oktave: 776.4, dezime: 979, undezime: 1031, duodezime: 1166, doppeloktave: 1556 };
@@ -98,9 +107,28 @@ function renderAll() {
   fillRegions();
   $('gA1').value = String(a1());
   $('demoBanner').hidden = !state.g.demo;
-  renderBell(); renderSaved();
+  renderErf(); renderBell(); renderSaved();
   setDirty(state.dirty);
 }
+// Erfassungsart: Einzelglocken (Reiter + Factsheet) oder Gesamtgeläut (Oktaven aus dem Einläuten)
+const ERF_HINT = {
+  einzel: 'Jede Glocke einzeln aufnehmen und alle Teiltöne erfassen.',
+  gesamt: 'Oktaven aller Glocken aus einer Aufnahme des Einläutens bestimmen.',
+};
+function gesamtMode() { return state.g.erfassung === 'gesamt'; }
+function renderErf() {
+  const e = gesamtMode() ? 'gesamt' : 'einzel';
+  [...$('erfSeg').children].forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.erf === e)));
+  $('erfHint').textContent = ERF_HINT[e];
+  $('tabs').hidden = e === 'gesamt'; $('sheet').hidden = e === 'gesamt'; $('gesamt').hidden = e !== 'gesamt';
+  if (e === 'gesamt' && window.GE) GE.show();
+}
+$('erfSeg').addEventListener('click', (ev) => {
+  const e = ev.target.closest('button')?.dataset.erf;
+  if (!e || e === (state.g.erfassung || 'einzel')) return;
+  state.g.erfassung = e; setDirty(true); renderErf(); renderOverview();
+});
+
 // Alles, was von der gewählten Glocke oder der Glockenliste abhängt
 function renderBell() { renderTabs(); renderBellForm(); renderComputed(); renderOverview(); }
 function selectBell(i) { state.sel = i; renderBell(); saveDraft(); }
@@ -271,6 +299,7 @@ function renderOverview() {
   }
   h += '</tr></thead><tbody>';
   for (const row of OV_ROWS) {
+    if (gesamtMode() && !state.g.bells.some((b, i) => row.get(b, comp[i]) !== '')) continue;
     h += `<tr class="${row.key === 'nominal' ? 'nom' : ''}"><th>${row.label}</th>`;
     for (let i = 0; i < cols; i++) {
       const b = state.g.bells[i];
@@ -290,14 +319,18 @@ $('ovTable').addEventListener('click', (e) => {
 
 // ===== Läutemotiv des Geläuts (aus den Nominalen) =====
 // Nominale aller Glocken → Motiv-Analyse; ohne = Glockennummern ohne Nominal
+// In der Gesamtgeläuteanalyse zählen die noch nicht übernommenen Oktaven als Vorschau
 function gelaeutMotiv() {
   const mit = [], ohne = [];
-  state.g.bells.forEach((b, i) => {
-    const idx = computeBell(b, a1()).rows.nominal.idx;
+  const pv = window.GE ? GE.preview() : null;
+  const n = Math.max(state.g.bells.length, pv ? Math.max(0, ...Object.keys(pv).map((k) => +k + 1)) : 0);
+  for (let i = 0; i < n; i++) {
+    const b = pv && pv[i] ? { ...newBell(), f: { ...newBell().f, oktave: String(pv[i]) } } : state.g.bells[i];
+    const idx = b ? computeBell(b, a1()).rows.nominal.idx : null;
     if (idx === null) ohne.push(i + 1);
     else mit.push({ i, s: semitoneOfIdx(idx), ton: tn(baseTone(DATA.tones[idx])) });
-  });
-  return { mit, ohne, r: mit.length >= 2 ? motivAnalyse(mit) : null };
+  }
+  return { mit, ohne, preview: !!pv, r: mit.length >= 2 ? motivAnalyse(mit) : null };
 }
 // Für den Export: „Gloria auf g'“ oder '' wenn kein Motiv gefunden
 function motivText() {
@@ -307,8 +340,8 @@ function motivText() {
 function renderMotiv() {
   const box = $('motivBox');
   const keepOpen = box.querySelector('details')?.open;
-  const { mit, ohne, r } = gelaeutMotiv();
-  const head = '<div class="eyebrow">Läutemotiv</div>';
+  const { mit, ohne, r, preview } = gelaeutMotiv();
+  const head = `<div class="eyebrow">Läutemotiv${preview ? ' <span class="motiv-pv">Vorschau aus der Gesamtanalyse – noch nicht übernommen</span>' : ''}</div>`;
   const ohneTxt = ohne.length ? `<p class="hint">${ohne.length === 1 ? 'Glocke' : 'Glocken'} ${ohne.join(', ')} ohne Nominal (Oktave fehlt) – nicht berücksichtigt.</p>` : '';
   if (mit.length < 2) {
     box.innerHTML = `${head}<p class="motiv-none">Für die Motiverkennung bei mindestens zwei Glocken die Oktave eintragen.</p>`;
@@ -444,7 +477,11 @@ $('btnDel').onclick = (e) => armButton(e.currentTarget, 'Wirklich entfernen?', (
 // ===== Speicher (auf dem Gerät, im localStorage) =====
 function snapshotForSave() {
   const g = clone(state.g);
-  return { name: g.name || '', land: g.land || '', region: g.region || '', ort: g.ort || '', a1: Number(g.a1) || 435, bells: g.bells, updatedAt: Date.now() };
+  return {
+    name: g.name || '', land: g.land || '', region: g.region || '', ort: g.ort || '', a1: Number(g.a1) || 435,
+    erfassung: g.erfassung === 'gesamt' ? 'gesamt' : 'einzel', ...(g.gesamt ? { gesamt: g.gesamt } : {}),
+    bells: g.bells, updatedAt: Date.now(),
+  };
 }
 function slug(s) { return (s || 'gelaeut').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'gelaeut'; }
 
@@ -475,7 +512,7 @@ function save() {
   toast(`„${body.name}“ gespeichert.`);
 }
 function openSaved(s) {
-  state.g = { id: s.id, name: s.name || '', land: s.land || '', region: s.region || '', ort: s.ort || '', a1: s.a1 || 435, bells: clone(s.bells && s.bells.length ? s.bells : [newBell()]) };
+  state.g = gelaeutFrom(s, s.id);
   state.sel = 0; state.dirty = false;
   renderAll();
   toast(`„${s.name || 'Geläut'}“ geladen.`);

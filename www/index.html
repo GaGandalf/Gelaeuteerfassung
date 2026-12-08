@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Geläut">
-<link rel="stylesheet" href="css/app.css?v=19">
+<link rel="stylesheet" href="css/app.css?v=20">
 </head>
 <body>
 <div class="wrap">
@@ -80,6 +80,14 @@
           <label class="f"><span id="gRegionLabel">Kanton</span><select class="in" id="gRegion"></select></label>
           <label class="f"><span>Ort</span><input class="in" id="gOrt" placeholder="z. B. Altdorf"></label>
         </div>
+        <div class="erf">
+          <span class="group-label">Erfassung</span>
+          <span class="seg" id="erfSeg" role="group" aria-label="Art der Erfassung">
+            <button type="button" data-erf="einzel" aria-pressed="true">Einzelglocken</button>
+            <button type="button" data-erf="gesamt" aria-pressed="false">Gesamtgeläut</button>
+          </span>
+          <span class="erf-hint" id="erfHint">Jede Glocke einzeln aufnehmen und alle Teiltöne erfassen.</span>
+        </div>
         <div class="gactions">
           <button class="btn primary" id="btnSave" type="button">Geläut speichern</button>
           <span id="status" class="status"></span>
@@ -98,6 +106,126 @@
 
       <!-- Läutemotiv: welches bekannte Motiv die Nominale des Geläuts bilden -->
       <section class="panel pad motiv" id="motivBox" aria-label="Läutemotiv" aria-live="polite"></section>
+
+      <!-- Gesamtgeläut: Oktaven aller Glocken aus dem Einläuten -->
+      <section class="panel" id="gesamt" aria-label="Gesamtgeläuteanalyse" hidden>
+        <div class="sheet-head">
+          <div>
+            <div class="eyebrow">Gesamtgeläut</div>
+            <h2>Oktaven aus dem Einläuten</h2>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h3><span class="step">1</span>Läuteplan <small>welche Glocken läuten und in welcher Reihenfolge sie eingeschaltet werden</small></h3>
+          <div class="plan">
+            <div class="plan-row">
+              <span class="plan-lbl">Glocken im Geläut</span>
+              <span class="stepper">
+                <button type="button" class="btn small" id="ge_minus" aria-label="Eine Glocke weniger">−</button>
+                <b id="ge_total">4</b>
+                <button type="button" class="btn small" id="ge_plus" aria-label="Eine Glocke mehr">+</button>
+              </span>
+              <small class="dim">Nummern nach Grösse: 1 = grösste Glocke</small>
+            </div>
+            <div class="plan-row">
+              <span class="plan-lbl">Es läuten</span>
+              <div class="chips" id="ge_ring" role="group" aria-label="Läutende Glocken"></div>
+            </div>
+            <div class="plan-row">
+              <span class="plan-lbl">Einschaltreihenfolge</span>
+              <span class="seg seg-wrap" id="ge_order" role="group" aria-label="Einschaltreihenfolge">
+                <button type="button" data-order="klein" aria-pressed="true">klein → gross</button>
+                <button type="button" data-order="gross" aria-pressed="false">gross → klein</button>
+                <button type="button" data-order="eigen" aria-pressed="false">eigene</button>
+                <button type="button" data-order="frei" aria-pressed="false">unbekannt</button>
+              </span>
+            </div>
+            <div class="plan-row" id="ge_seqRow" hidden>
+              <span class="plan-lbl">Eigene Reihenfolge</span>
+              <div class="seq-box">
+                <div class="seq" id="ge_seq" aria-live="polite"></div>
+                <div class="seq-pick">
+                  <span class="dim small">Glocken der Reihe nach antippen:</span>
+                  <div class="chips" id="ge_seqPick"></div>
+                </div>
+                <div class="seq-tools">
+                  <label class="chk"><input type="checkbox" id="ge_together"> nächste Glocke gleichzeitig mit dem letzten Einsatz</label>
+                  <button type="button" class="btn small ghost" id="ge_seqBack">Letzte zurücknehmen</button>
+                  <button type="button" class="btn small ghost" id="ge_seqReset">Neu beginnen</button>
+                </div>
+              </div>
+            </div>
+            <p class="plan-sum" id="ge_planSum"></p>
+          </div>
+        </div>
+
+        <div class="sec">
+          <h3><span class="step">2</span>Aufnahme <small>ab vor der ersten Glocke bis alle läuten</small></h3>
+          <div class="drop" id="ge_drop">
+            <label class="btn small primary" for="ge_file">Tondatei wählen</label>
+            <button class="btn small" id="ge_recOpen" type="button" aria-expanded="false" hidden><span class="rdot"></span> Aufnehmen</button>
+            <input id="ge_file" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.opus,.webm,.mp4,.mov" class="sr">
+            <button class="btn small" id="ge_play" type="button" hidden>▶ Abspielen</button>
+            <div class="file" id="ge_info"></div>
+          </div>
+
+          <div class="ka-rec" id="ge_rec" hidden>
+            <div class="ctrl">
+              <label>Höchstdauer<select id="ge_rMax"><option value="180">3 min</option><option value="300" selected>5 min</option><option value="600">10 min</option></select></label>
+              <label class="chk" title="Das Gerät darf die Mikrofon-Verstärkung selbst absenken."><input type="checkbox" id="ge_rLoud"> Sehr laut: Verstärkung automatisch absenken</label>
+            </div>
+            <div class="rec-row">
+              <button class="btn rec-btn" id="ge_rBtn" type="button"><span class="dot"></span><span id="ge_rBtnTxt">Aufnahme starten</span></button>
+              <span class="timer" id="ge_rTime">0:00.0</span>
+              <span class="led" id="ge_rLed">ÜBERSTEUERT</span>
+              <button class="btn small ghost" id="ge_rClose" type="button">Schliessen</button>
+            </div>
+            <div class="meter" aria-label="Eingangspegel">
+              <div class="bar"><div class="fill" id="ge_rFill"></div><div class="hold" id="ge_rHold"></div></div>
+              <div class="mscale"><span style="left:0;transform:none">−60 dB</span><span style="left:33.3%">−40</span><span style="left:66.7%">−20</span><span style="left:90%">−6</span><span style="left:100%">0</span></div>
+            </div>
+            <div class="rec-status" id="ge_rStatus">Aufnahme starten, bevor die erste Glocke einsetzt, und laufen lassen, bis alle Glocken einige Sekunden zusammen läuten.</div>
+            <div class="rec-row" id="ge_rAfter" hidden><button class="btn small" id="ge_rSave" type="button">Aufnahme als WAV speichern</button></div>
+          </div>
+
+          <div class="ge-wave" id="ge_waveBox" hidden>
+            <div class="wave-head"><span>Einsätze: Marken mit der Maus oder dem Finger verschieben.</span><span id="ge_waveInfo" class="mono"></span></div>
+            <div class="chart-box">
+              <canvas id="ge_wave" aria-label="Wellenform mit den Einsätzen der Glocken"></canvas>
+              <div class="busy" id="ge_busy" hidden>Werte das Geläut aus …</div>
+            </div>
+          </div>
+          <details class="help">
+            <summary>Tipps für die Aufnahme</summary>
+            <p>Die Aufnahme muss <b>vor der ersten Glocke</b> beginnen (oder mit ihr). Zwischen zwei Einsätzen sollten mindestens etwa 5 Sekunden liegen. Ein Video mit Ton geht auch. Am besten etwas Abstand zum Turm halten, damit nichts übersteuert.</p>
+            <p>Die Tonhöhe wird auf etwa ±1–2 Sechzehntel genau bestimmt; die schwingenden Glocken verschmieren den Ton etwas. Für alle Teiltöne einer Glocke die Einzelglocken-Erfassung verwenden.</p>
+          </details>
+        </div>
+
+        <div class="sec" id="ge_resSec" hidden>
+          <h3><span class="step">3</span>Ergebnis <small>Oktave je Glocke</small></h3>
+          <div id="ge_warn" class="ge-warn" aria-live="polite"></div>
+          <div class="tscroll">
+            <table class="pt ge-tab">
+              <thead><tr><th>Einsatz</th><th class="n">Zeit</th><th>Glocke</th><th class="n">Oktave [Hz]</th><th>Ton</th><th></th></tr></thead>
+              <tbody id="ge_rows"></tbody>
+            </table>
+          </div>
+          <div class="ge-detail" id="ge_detail" hidden>
+            <div class="wave-head"><span id="ge_detTitle"></span><span>Was mit diesem Einsatz neu dazukam. Spitze antippen, um eine andere zu wählen.</span></div>
+            <div class="chart-box"><canvas id="ge_chart" tabindex="0" aria-label="Zuwachs-Spektrum des Einsatzes"></canvas></div>
+            <div class="rec-row">
+              <span class="read-inline">Markiert: <b id="ge_pin">—</b> <small id="ge_pinT"></small></span>
+              <button class="btn small" id="ge_take" type="button" disabled>Als Oktave übernehmen</button>
+            </div>
+          </div>
+          <div class="gactions">
+            <button class="btn primary" id="ge_apply" type="button">Als Glocken übernehmen</button>
+            <span class="status" id="ge_applied"></span>
+          </div>
+        </div>
+      </section>
 
       <!-- Factsheet der gewählten Glocke -->
       <section class="panel" id="sheet" aria-label="Factsheet der Glocke">
@@ -291,17 +419,19 @@
 
 <!-- Reihenfolge wichtig: Daten → Rechnung → Bausteine → Oberfläche → Start.
      ?v= muss zu VERSION in sw.js passen, damit nie alte und neue Dateien gemischt werden. -->
-<script src="jszip.min.js?v=19"></script>
-<script src="js/daten.js?v=19"></script>
-<script src="js/rechnung.js?v=19"></script>
-<script src="js/motive.js?v=19"></script>
-<script src="js/spektrum.js?v=19"></script>
-<script src="js/aufnahme.js?v=19"></script>
-<script src="js/app.js?v=19"></script>
-<script src="js/export.js?v=19"></script>
-<script src="js/dropbox.js?v=19"></script>
-<script src="js/klanganalyse.js?v=19"></script>
-<script src="js/start.js?v=19"></script>
+<script src="jszip.min.js?v=20"></script>
+<script src="js/daten.js?v=20"></script>
+<script src="js/rechnung.js?v=20"></script>
+<script src="js/motive.js?v=20"></script>
+<script src="js/spektrum.js?v=20"></script>
+<script src="js/aufnahme.js?v=20"></script>
+<script src="js/vollgelaeut.js?v=20"></script>
+<script src="js/app.js?v=20"></script>
+<script src="js/export.js?v=20"></script>
+<script src="js/dropbox.js?v=20"></script>
+<script src="js/klanganalyse.js?v=20"></script>
+<script src="js/gesamt.js?v=20"></script>
+<script src="js/start.js?v=20"></script>
 <script>
   // Offline-Cache für die Web-App (nicht in der Android-App)
   if ('serviceWorker' in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {

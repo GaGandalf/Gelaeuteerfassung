@@ -150,7 +150,7 @@ const DBX = (() => {
     if (!changed.has(id)) return;
     if (state.dirty) { toast('Dieses Geläut wurde auf einem anderen Gerät geändert. Beim Speichern gewinnt die neuere Fassung.'); return; }
     const s = all[id];
-    state.g = { id, name: s.name || '', land: s.land || '', region: s.region || '', ort: s.ort || '', a1: s.a1 || 435, bells: clone(s.bells && s.bells.length ? s.bells : [newBell()]) };
+    state.g = gelaeutFrom(s, id);
     state.sel = Math.min(state.sel, state.g.bells.length - 1);
     renderAll();
   }

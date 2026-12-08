@@ -25,6 +25,24 @@ Regelmässig sichern lohnt sich, weil ein Browser gespeicherte Daten beim Lösch
 
 Jede spätere Änderung an den Dateien (z. B. neue Version von `www/index.html`) baut Website und App automatisch neu.
 
+## Erfassung: Einzelglocken oder Gesamtgeläut
+
+Unter den Geläut-Angaben wählt man die Art der Erfassung (wird pro Geläut gespeichert, Umschalten löscht nichts):
+
+- **Einzelglocken:** jede Glocke einzeln aufnehmen und alle Teiltöne erfassen (wie bisher).
+- **Gesamtgeläut:** die Oktaven aller Glocken aus einer einzigen Aufnahme des Einläutens bestimmen.
+  1. **Läuteplan:** Anzahl Glocken im Geläut (1 = grösste), welche läuten und in welcher Reihenfolge sie eingeschaltet
+     werden: klein → gross, gross → klein, eigene Reihenfolge (Glocken der Reihe nach antippen; gleichzeitige Einsätze
+     zusammenfassen, z. B. `3 → 1+4 → 2`) oder unbekannt (Nummerierung nach Tonhöhe).
+  2. **Aufnahme:** aufnehmen oder Datei laden (auch Video). Die Aufnahme muss vor der ersten Glocke beginnen; zwischen den
+     Einsätzen sollten etwa 5 Sekunden liegen. Die App sucht genau so viele Einsätze, wie der Läuteplan vorgibt; die Marken
+     lassen sich auf der Wellenform verschieben.
+  3. **Ergebnis:** Oktave je Glocke. Passt die Tonhöhe nicht zur Nummer, erscheint ein Hinweis. Ein Tipp auf eine Zeile zeigt,
+     was mit diesem Einsatz neu dazukam; dort kann man eine andere Spitze wählen. **Als Glocken übernehmen** trägt die Oktaven ein.
+
+Die Motiverkennung läuft in beiden Arten; im Gesamtgeläut zeigt sie schon vor dem Übernehmen eine Vorschau.
+Genauigkeit im Gesamtgeläut etwa ±1–2 Sechzehntel (die schwingenden Glocken verschmieren den Ton leicht).
+
 ## Geläute über Dropbox abgleichen
 
 Statt JSON-Dateien hin und her zu laden, können alle Geräte ihre Geläute über die eigene Dropbox abgleichen.
@@ -74,6 +92,8 @@ Die App kommt ohne Build-Schritt aus: Der Ordner `www` wird so ausgeliefert, wie
 | `www/js/motive.js` | Läutemotive (aus der App „Glockenmotive“) und Erkennung des Motivs aus den Nominalen |
 | `www/js/spektrum.js` | FFT, Spitzensuche, Spektrum-Diagramm mit Zoom, Wellenform |
 | `www/js/aufnahme.js` | Mikrofon-Aufnahme, Erkennung von Übersteuerung, WAV-Export |
+| `www/js/vollgelaeut.js` | Gesamtgeläuteanalyse: Einsätze im Einläuten finden, neu hinzugekommene Teiltöne, Oktave je Glocke, Läuteplan |
+| `www/js/gesamt.js` | Bereich „Gesamtgeläut“: Läuteplan, Aufnahme, verschiebbare Einsatzmarken, Ergebnis übernehmen |
 | `www/js/app.js` | Zustand, Darstellung, Eingaben, Speichern auf dem Gerät |
 | `www/js/dropbox.js` | Abgleich der Geläute mit Dropbox (Anmeldung, Hoch-/Herunterladen, Konflikte); hier steht der App key |
 | `www/js/export.js` | Excel-, Text- und JSON-Export / -Import |

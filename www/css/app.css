@@ -366,6 +366,53 @@ table { border-collapse: collapse; width: 100%; }
 .rec-status b { color: var(--ink); font-weight: 600; }
 .okmsg { color: var(--patina); font-weight: 600; }
 
+/* Erfassungsart */
+.erf { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 14px; }
+.erf .seg button { padding: 7px 14px; font-size: .88rem; }
+.erf-hint { font-size: .82rem; color: var(--muted); }
+
+/* Gesamtgeläut */
+.plan { display: grid; gap: 12px; }
+.plan-row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.plan-lbl { min-width: 160px; font-size: .84rem; color: var(--muted); font-weight: 500; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; }
+.stepper b { font-family: var(--f-mono); font-size: 1.1rem; min-width: 2ch; text-align: center; }
+.stepper .btn { min-width: 34px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-width: 38px; height: 34px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-family: var(--f-mono); font-weight: 600; }
+.chip:hover { border-color: var(--muted); color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--hl); border-color: var(--edge); color: #111; }
+#ge_seqPick .chip { border-style: dashed; color: var(--ink); }
+.seg.seg-wrap { flex-wrap: wrap; }
+.seq-box { display: grid; gap: 8px; flex: 1; min-width: 0; }
+.seq { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 34px; }
+.seq-step { display: inline-flex; align-items: center; gap: 3px; background: var(--bronze-soft); border: 1px solid var(--hl); border-radius: 99px; padding: 3px 10px; font-family: var(--f-mono); }
+.seq-step small { color: var(--muted); margin-right: 3px; }
+.seq-step i { font-style: normal; color: var(--muted); }
+.seq-arr { color: var(--muted); }
+.seq-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seq-tools { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; }
+.plan-sum { margin: 0; font-size: .88rem; }
+.plan-sum b { color: var(--hl); }
+.ge-wave { margin-top: 12px; }
+#ge_wave { width: 100%; height: 110px; display: block; touch-action: pan-y; background: var(--soft); border-radius: 4px; }
+#ge_chart { width: 100%; height: clamp(220px, 36vh, 360px); display: block; touch-action: none; cursor: crosshair; }
+.ge-warn p { margin: 0 0 8px; padding: 8px 12px; border-radius: 5px; background: color-mix(in srgb, var(--warn) 14%, var(--panel)); color: var(--ink); font-size: .86rem; }
+.ge-tab { min-width: 0; }
+.ge-tab tbody tr { cursor: pointer; }
+.ge-tab tbody tr:hover { background: var(--soft); }
+.ge-tab tbody tr.on { background: var(--bronze-soft); box-shadow: inset 4px 0 0 var(--hl); }
+.ge-tab tbody tr.bad td { color: var(--warn); }
+.ge-tab td.num { font-weight: 600; }
+.tag { font-size: .7rem; padding: 2px 7px; border-radius: 99px; background: var(--soft); color: var(--muted); font-weight: 600; white-space: nowrap; }
+.tag.warn { background: color-mix(in srgb, var(--warn) 18%, var(--panel)); color: var(--warn); }
+.ge-detail { display: grid; gap: 8px; margin-top: 14px; }
+.read-inline { font-size: .86rem; color: var(--muted); }
+.read-inline b { font-family: var(--f-mono); color: var(--pin); }
+.motiv-pv { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--warn); margin-left: 6px; }
+@media (max-width: 640px) { .plan-lbl { min-width: 0; width: 100%; } }
+
 /* Übersicht */
 .ov { min-width: 520px; }
 .ov th, .ov td { padding: 6px 10px; border-bottom: 1px solid var(--soft); text-align: center; white-space: nowrap; }
@@ -388,3 +435,4 @@ table { border-collapse: collapse; width: 100%; }
 .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 6px; font-size: .88rem; z-index: 10; max-width: calc(100% - 32px); }
 @media (prefers-reduced-motion: no-preference) { .toast { animation: up .18s ease-out; } @keyframes up { from { transform: translate(-50%, 8px); opacity: 0; } } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 640px) { .ge-tab .tag { font-size: .62rem; padding: 1px 5px; } .ge-tab th, .ge-tab td { padding: 6px 4px; } }
