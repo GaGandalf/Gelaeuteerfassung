@@ -374,6 +374,7 @@ const GE = (() => {
     return { bells: A.bells, warnings, stale };
   }
   function renderResult() {
+    if (window.updateSchreib) updateSchreib();
     const ana = ge().ana, R = result();
     $('ge_resSec').hidden = !ana;
     const a = audio();
@@ -537,6 +538,6 @@ const GE = (() => {
     renderPlan(); renderResult();
   }
   $('gA1').addEventListener('change', () => { if (gesamtMode()) renderResult(); });
-  return { show, preview };
+  return { show, preview, refresh: renderResult };
 })();
 window.GE = GE;
