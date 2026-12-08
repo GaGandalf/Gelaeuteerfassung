@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Geläut">
-<link rel="stylesheet" href="css/app.css?v=22">
+<link rel="stylesheet" href="css/app.css?v=23">
 </head>
 <body>
 <div class="wrap">
@@ -191,7 +191,7 @@
 
           <div class="ge-wave" id="ge_waveBox" hidden>
             <div class="wave-head">
-              <span>Einsätze (gelb) und Beginn (Griff unten) verschieben. Zoomen: Mausrad, zwei Finger oder Knöpfe; daneben ziehen verschiebt den Ausschnitt.</span>
+              <span>Einsätze (gelb) und Beginn (Griff unten) verschieben. Zoomen: Mausrad, zwei Finger oder Knöpfe; daneben ziehen verschiebt den Ausschnitt. „Abspielen“ spielt den sichtbaren Ausschnitt.</span>
               <span class="ge-zoom"><span id="ge_waveInfo" class="mono"></span>
                 <span class="zoombar" role="group" aria-label="Zoom der Aufnahme">
                   <button class="btn small" id="ge_zout" type="button" title="Herauszoomen" aria-label="Herauszoomen" disabled>−</button>
@@ -223,7 +223,7 @@
           <div id="ge_warn" class="ge-warn" aria-live="polite"></div>
           <div class="tscroll">
             <table class="pt ge-tab">
-              <thead><tr><th>Einsatz</th><th class="n">Zeit</th><th>Glocke</th><th class="n">Oktave [Hz]</th><th>Ton</th><th></th></tr></thead>
+              <thead><tr><th class="pl" aria-label="Anhören"></th><th class="c-zeit">Einsatz</th><th class="n c-zeit">Zeit</th><th>Glocke</th><th class="n">Oktave [Hz]</th><th>Ton</th><th></th></tr></thead>
               <tbody id="ge_rows"></tbody>
             </table>
           </div>
@@ -434,19 +434,19 @@
 
 <!-- Reihenfolge wichtig: Daten → Rechnung → Bausteine → Oberfläche → Start.
      ?v= muss zu VERSION in sw.js passen, damit nie alte und neue Dateien gemischt werden. -->
-<script src="jszip.min.js?v=22"></script>
-<script src="js/daten.js?v=22"></script>
-<script src="js/rechnung.js?v=22"></script>
-<script src="js/motive.js?v=22"></script>
-<script src="js/spektrum.js?v=22"></script>
-<script src="js/aufnahme.js?v=22"></script>
-<script src="js/vollgelaeut.js?v=22"></script>
-<script src="js/app.js?v=22"></script>
-<script src="js/export.js?v=22"></script>
-<script src="js/dropbox.js?v=22"></script>
-<script src="js/klanganalyse.js?v=22"></script>
-<script src="js/gesamt.js?v=22"></script>
-<script src="js/start.js?v=22"></script>
+<script src="jszip.min.js?v=23"></script>
+<script src="js/daten.js?v=23"></script>
+<script src="js/rechnung.js?v=23"></script>
+<script src="js/motive.js?v=23"></script>
+<script src="js/spektrum.js?v=23"></script>
+<script src="js/aufnahme.js?v=23"></script>
+<script src="js/vollgelaeut.js?v=23"></script>
+<script src="js/app.js?v=23"></script>
+<script src="js/export.js?v=23"></script>
+<script src="js/dropbox.js?v=23"></script>
+<script src="js/klanganalyse.js?v=23"></script>
+<script src="js/gesamt.js?v=23"></script>
+<script src="js/start.js?v=23"></script>
 <script>
   // Offline-Cache für die Web-App (nicht in der Android-App)
   if ('serviceWorker' in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {

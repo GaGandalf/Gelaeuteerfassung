@@ -442,3 +442,8 @@ table { border-collapse: collapse; width: 100%; }
 .ge-start .unit em { right: 8px; }
 .ge-zoom { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ge-wave .wave-head { align-items: center; }
+.ge-tab td.pl, .ge-tab th.pl { width: 44px; }
+@media (max-width: 640px) { .ge-tab .c-zeit { display: none; } }
+.ge-tab .play { width: 34px; height: 30px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: .8rem; }
+.ge-tab .play:hover { border-color: var(--hl); color: var(--hl); }
+.ge-tab .play.on { background: var(--hl); border-color: var(--edge); color: #111; }

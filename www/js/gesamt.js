@@ -87,6 +87,7 @@ const GE = (() => {
     const canvas = $('ge_wave'), ctx = canvas.getContext('2d');
     let data = null, sr = 8000, W = 0, H = 0, dpr = 1, peak = 1, marks = [], labels = [], segs = [], drag = -1, dragX = 0, start = 0;
     let v0 = 0, v1 = 1; // sichtbarer Zeitbereich [s]
+    let play = null; // Wiedergabe { a, b, t }
     const GRIP = 20; // Höhe des Griffs „Beginn“ am unteren Rand
     const START = -2, PAN = -3, PINCH = -4; // Sonderwerte für drag
     const MIN_SPAN = 2; // stärkster Zoom: 2 s über die ganze Breite
@@ -151,6 +152,13 @@ const GE = (() => {
         ctx.fillStyle = css('--hl'); ctx.fillRect(bx, 0, w, 16);
         ctx.fillStyle = '#111'; ctx.fillText(txt, bx + 5, 2);
       });
+      // Wiedergabe: Abschnitt hell hinterlegt, Abspielposition als Linie
+      if (play) {
+        const pa = Math.max(0, xOf(play.a)), pb = Math.min(W, xOf(play.b));
+        if (pb > pa) { ctx.fillStyle = css('--ink'); ctx.globalAlpha = .13; ctx.fillRect(pa, top, pb - pa, H - top); ctx.globalAlpha = 1; }
+        const hx = Math.round(xOf(play.t)) + 0.5;
+        if (hx >= 0 && hx <= W) { ctx.strokeStyle = css('--ink'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx, top); ctx.lineTo(hx, H); ctx.stroke(); }
+      }
       // Lage des Ausschnitts in der ganzen Aufnahme
       if (zoomed()) {
         ctx.fillStyle = css('--line'); ctx.fillRect(0, top - 2, W, 2);
@@ -231,6 +239,8 @@ const GE = (() => {
       },
       setMarks(m, l, s) { marks = m.slice(); labels = l || []; segs = s || []; draw(); },
       setStart(t) { start = t || 0; draw(); },
+      setPlay(p) { play = p; if (p && zoomed() && (p.t < v0 || p.t > v1)) { const sp = v1 - v0; setView(p.t - sp * 0.1, p.t + sp * 0.9); } else draw(); },
+      view() { return [v0, v1]; },
       // Ausschnitt auf einen Zeitpunkt richten (nur wenn hineingezoomt)
       reveal(t) { if (zoomed() && (t < v0 || t > v1)) { const sp = v1 - v0; setView(t - sp * 0.3, t + sp * 0.7); } },
     };
@@ -312,14 +322,42 @@ const GE = (() => {
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) load(f); });
 
-  function stopPlay() { if (src) { try { src.stop(); } catch {} src = null; } $('ge_play').textContent = '▶ Abspielen'; }
-  $('ge_play').onclick = () => {
-    if (src) return stopPlay();
-    const a = audio(); if (!a) return;
-    const c = audioCtx(), buf = c.createBuffer(1, a.samples.length, a.sr); buf.copyToChannel(a.samples, 0);
+  // ----- Anhören: ganze Aufnahme, sichtbarer Ausschnitt oder ein Abschnitt (Einsatz bis zum nächsten) -----
+  let playing = null, raf = 0; // { node, a, b, t0, step }
+  function stopPlay() {
+    if (playing) { const n = playing.node; playing = null; try { n.stop(); } catch {} }
+    cancelAnimationFrame(raf); wave.setPlay(null);
+    $('ge_play').textContent = '▶ Abspielen';
+    document.querySelectorAll('#ge_rows .play.on').forEach((b) => { b.classList.remove('on'); b.textContent = '▶'; b.setAttribute('aria-label', b.dataset.label); });
+  }
+  function playRange(a, b, step = null) {
+    stopPlay();
+    const au = audio(); if (!au || !(b > a)) return;
+    const c = audioCtx(), s0 = Math.round(a * au.sr), s1 = Math.min(au.samples.length, Math.round(b * au.sr));
+    const buf = c.createBuffer(1, s1 - s0, au.sr); buf.copyToChannel(au.samples.subarray(s0, s1), 0);
     const node = c.createBufferSource(); node.buffer = buf; node.connect(c.destination);
-    node.onended = () => { if (src === node) stopPlay(); };
-    c.resume(); node.start(); src = node; $('ge_play').textContent = '■ Stopp';
+    node.onended = () => { if (playing && playing.node === node) stopPlay(); };
+    c.resume(); node.start();
+    playing = { node, a, b, t0: c.currentTime, step };
+    if (step === null) $('ge_play').textContent = '■ Stopp';
+    else { const btn = document.querySelector(`#ge_rows .play[data-step="${step}"]`); if (btn) { btn.classList.add('on'); btn.textContent = '■'; btn.setAttribute('aria-label', 'Wiedergabe beenden'); } }
+    const tick = () => {
+      if (!playing || playing.node !== node) return;
+      wave.setPlay({ a, b, t: Math.min(b, a + (c.currentTime - playing.t0)) });
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  // Abschnitt eines Einsatzes: vom Einsatz bis zum nächsten (beim letzten bis zum Ende)
+  function section(i) {
+    const ana = ge().ana, au = audio(); if (!ana || !au) return null;
+    const a = ana.onsets[i], b = i + 1 < ana.onsets.length ? ana.onsets[i + 1] : au.samples.length / au.sr;
+    return [a, b];
+  }
+  // Knopf oben: ganze Aufnahme bzw. der sichtbare Ausschnitt, wenn hineingezoomt
+  $('ge_play').onclick = () => {
+    if (playing && playing.step === null) return stopPlay();
+    const [a, b] = wave.view(); playRange(a, b);
   };
 
   // ----- Ergebnis -----
@@ -364,10 +402,12 @@ const GE = (() => {
           const bad = R.warnings.some((w) => w.a === v.n || w.b === v.n);
           const b = v.n ? state.g.bells[v.n - 1] : null;
           rows.push(`<tr data-step="${i}" data-n="${v.n || ''}" class="${detailStep === i && (detailBell === v.n) ? 'on' : ''}${bad ? ' bad' : ''}">
-            <td>${j === 0 ? `${i + 1}.` : ''}</td><td class="n">${j === 0 ? s.t.toFixed(1) + ' s' : ''}</td>
+<td class="pl">${j === 0 && a ? `<button type="button" class="play${playing && playing.step === i ? ' on' : ''}" data-step="${i}" data-label="${i + 1}. Abschnitt anhören" aria-label="${i + 1}. Abschnitt anhören" title="Abschnitt anhören: vom ${i + 1}. Einsatz bis zum nächsten">${playing && playing.step === i ? '■' : '▶'}</button>` : ''}</td>
+            <td class="c-zeit">${j === 0 ? `${i + 1}.` : ''}</td><td class="n c-zeit">${j === 0 ? s.t.toFixed(1) + ' s' : ''}</td>
             <td>${v.n ? `<b>Glocke ${v.n}</b>${b && b.name ? ` <small class="dim">${esc(b.name)}</small>` : ''}` : '<span class="dim">—</span>'}</td>
             <td class="n num">${v.f ? v.f.toFixed(1) : '—'}</td><td class="ton">${v.f ? tone(v.f) : ''}</td>
-            <td>${v.fixed ? '<span class="tag">von Hand</span>' : v.unsure ? '<span class="tag warn">unsicher</span>' : ''}</td></tr>`);
+            <td>${v.fixed ? '<span class="tag">von Hand</span>' : v.unsure ? '<span class="tag warn">unsicher</span>' : ''}</td>
+</tr>`);
         });
       });
     }
@@ -399,6 +439,13 @@ const GE = (() => {
     requestAnimationFrame(() => chart.draw());
   }
   $('ge_rows').addEventListener('click', (e) => {
+    const pb = e.target.closest('.play');
+    if (pb) {
+      const i = +pb.dataset.step;
+      if (playing && playing.step === i) { stopPlay(); return; }
+      const sec = section(i); if (sec) { wave.reveal(sec[0]); playRange(sec[0], sec[1], i); }
+      return;
+    }
     const tr = e.target.closest('tr[data-step]'); if (!tr) return;
     detailStep = +tr.dataset.step; detailBell = tr.dataset.n ? +tr.dataset.n : null;
     const ana = ge().ana; if (ana && ana.steps[detailStep]) wave.reveal(ana.steps[detailStep].t);
