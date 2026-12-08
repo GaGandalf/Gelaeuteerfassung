@@ -37,6 +37,17 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           grep -q RECORD_AUDIO $M || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n</manifest>#' $M
           grep -n "uses-permission" $M
+      - name: Fester Signierschlüssel (damit Updates sich drüber installieren lassen)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -i "SHA-256" || true
+          else
+            echo "::warning::Secret ANDROID_DEBUG_KEYSTORE fehlt – die App wird mit einem zufälligen Schlüssel signiert und lässt sich nicht als Update installieren."
+          fi
       - name: APK bauen
         working-directory: android
         run: |
