@@ -134,7 +134,7 @@ function gelaeutText() {
     const r = computeBell(b, a1());
     const lines = [`*Glocke ${i + 1}*`];
     if ((b.name || '').trim()) lines.push(b.name.trim());
-    if (r.rows.nominal.ton) lines.push(`Ton: ${toneLabel(r.rows.nominal.ton, bellK(i))}`);
+    if (r.rows.nominal.ton) lines.push(`Ton: ${toneLabel(nomTon(r, i), bellK(i))}`);
     const g = num(b.gewicht);
     if (g) lines.push(`Gewicht: ${chNum(g)}kg`);
     else if (r.range) lines.push(`Gewicht: ca. ${chNum(roundKg(r.range[2].v))}kg`);

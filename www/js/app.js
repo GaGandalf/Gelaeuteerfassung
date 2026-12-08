@@ -148,7 +148,7 @@ function renderTabs() {
   const dmax = Math.max(0, ...ds.filter((d) => d > 0));
   el.innerHTML = state.g.bells.map((b, i) => {
     const r = computeBell(b, a1()), d = ds[i];
-    const nom = r.rows.nominal.ton;
+    const nom = nomTon(r, i);
     return `<button type="button" class="tab" role="tab" aria-selected="${i === state.sel}" data-i="${i}">
       <span class="tab-pic">${bellSvg(d > 0 && dmax ? d / dmax : 0.6, !(d > 0))}</span>
       <span class="tab-txt"><b>${i + 1}</b>${nom ? (({ t, d }) => `<em>${esc(t)}</em><i class="dev16">${esc(d)}</i>`)(toneParts(nom, bellK(i))) : ''}</span>
@@ -208,7 +208,7 @@ function renderComputed() {
       $(`c_${p.key}_b`).textContent = fmt(row.bezug, 2);
       $(`c_${p.key}_d`).innerHTML = row.dev === null ? '' : devHtml(row.dev);
     }
-    $(`c_${p.key}_t`).textContent = tnB(row.ton, state.sel) || '—';
+    $(`c_${p.key}_t`).textContent = tnB(p.key === 'nominal' ? nomTon(r, state.sel) : row.ton, state.sel) || '—';
     $(`c_${p.key}_rt`).textContent = tnB(row.refTon, state.sel) || '—';
     $(`c_${p.key}_mr`).textContent = row.refTon ? 'Ref. ' + tnB(row.refTon, state.sel) : '';
     $(`c_${p.key}_rh`).textContent = fmt(row.refHz, 2);
@@ -279,7 +279,7 @@ const OV_ROWS = [
   { label: 'Gewicht [kg]', get: (b) => num(b.gewicht) ?? '' },
   ...['nominal', 'unterton', 'prime', 'terz', 'quinte', 'oktave', 'dezime', 'undezime', 'duodezime', 'doppeloktave'].map((k) => ({
     label: { quinte: 'Quint' }[k] || PARTIALS.find((p) => p.key === k).label, key: k,
-    get: (b, r, i) => partialValue(r.rows[k], i),
+    get: (b, r, i) => partialValue(k === 'nominal' ? { ...r.rows[k], ton: nomTon(r, i) } : r.rows[k], i),
   })),
 ];
 function partialValue(row, i) {
@@ -331,15 +331,17 @@ function motivGlocken() {
   for (let i = 0; i < n; i++) {
     const b = pv && pv[i] ? { ...newBell(), f: { ...newBell().f, oktave: String(pv[i]) } } : state.g.bells[i];
     const idx = b ? computeBell(b, a1()).rows.nominal.idx : null;
-    if (idx === null) ohne.push(i + 1);
-    else mit.push({ i, idx, s: semitoneOfIdx(idx) });
+    if (idx === null) { ohne.push(i + 1); continue; }
+    // Sonderauswahl ±1 Halbton: die Glocke zählt (auch fürs Motiv) als Nachbarton
+    const s0 = semitoneOfIdx(idx), h = einShift(s0, (state.g.schreib?.ein || {})[i + 1]) ?? 0;
+    mit.push({ i, idx, s0, h, s: s0 + h });
   }
   return { mit, ohne, preview: !!pv };
 }
 function gelaeutMotiv() {
   const { mit, ohne, preview } = motivGlocken();
   updateSchreib(mit);
-  for (const x of mit) x.ton = tnB(baseTone(DATA.tones[x.idx]), x.i);
+  for (const x of mit) x.ton = tnB(baseTone(toneShift(x.idx, x.h)), x.i);
   return { mit, ohne, preview, r: mit.length >= 2 ? motivAnalyse(mit) : null };
 }
 
@@ -347,9 +349,18 @@ function gelaeutMotiv() {
 // Automatisch: möglichst wenige Vorzeichen; sonst nach der massgebenden Glocke.
 // Dazu je Glocke eine Sonderauswahl (z. B. ces′ statt h°), die nur diese Glocke betrifft.
 // state.g.schreib = { bell: Nr | null, q, ein: { Nr: q } }   (q = Stelle im Quintenzirkel, siehe SW)
-const SCH = { k: null, ks: [] };
+// Die Sonderauswahl darf auch den Halbton darüber oder darunter nennen (Grenzfälle wie c'' −8 = h' +8).
+const SCH = { k: null, ks: [], hs: [] };
 const bellK = (i) => SCH.ks[i] ?? SCH.k;           // Schreibweise (Fenster) für Glocke i (0-basiert)
 const tnB = (name, i) => tnK(name, bellK(i));
+// Halbtonverschiebung (−1, 0, +1) einer Sonderauswahl q für eine Glocke auf Halbton s0; null = passt nicht mehr
+function einShift(s0, q) {
+  if (q === undefined || q === null) return 0;
+  const h = (((7 * q - SW.pcOf(s0) + 1) % 12) + 12) % 12 - 1;   // Halbton von q = 7q mod 12
+  return h <= 1 ? h : null;
+}
+// Schlagton der Glocke i im Datenformat, mit der Halbtonverschiebung der Sonderauswahl
+const nomTon = (r, i) => (SCH.hs[i] ? toneShift(r.rows.nominal.idx, SCH.hs[i]) : r.rows.nominal.ton);
 function schreibInfo(mit = motivGlocken().mit) {
   const pcs = [...new Set(mit.map((x) => SW.pcOf(x.s)))];
   const sch = state.g.schreib || {}, ein = sch.ein || {};
@@ -357,22 +368,22 @@ function schreibInfo(mit = motivGlocken().mit) {
   const choices = ref ? SW.choices(SW.pcOf(ref.s)) : [];
   const pick = choices.find((c) => c.q === sch.q);
   const k = mit.length ? SW.windowFor(pcs, pick ? pick.q : null) : null;
-  // Sonderauswahl: nur gültig, wenn sie noch zum Ton der Glocke passt
-  const ks = [];
+  // Sonderauswahl: nur gültig, wenn sie noch zum (verschobenen) Ton der Glocke passt
+  const ks = [], hs = [];
   for (const x of mit) {
     const q = ein[x.i + 1];
-    if (q !== undefined && SW.choices(SW.pcOf(x.s), true).some((c) => c.q === q)) ks[x.i] = SW.windowNear(q, k);
+    if (q !== undefined && SW.choices(SW.pcOf(x.s), true).some((c) => c.q === q)) { ks[x.i] = SW.windowNear(q, k); hs[x.i] = x.h; }
   }
-  return { mit, k, ks, ref, choices };
+  return { mit, k, ks, hs, ref, choices };
 }
-function updateSchreib(mit) { const r = schreibInfo(mit); SW.cur = SCH.k = r.k; SCH.ks = r.ks; }
+function updateSchreib(mit) { const r = schreibInfo(mit); SW.cur = SCH.k = r.k; SCH.ks = r.ks; SCH.hs = r.hs; }
 window.updateSchreib = updateSchreib;
 window.bellK = bellK;
 function schreibHtml(mit) {
   const { k, ks, ref, choices } = schreibInfo(mit);
   const sch = state.g.schreib || {}, ein = sch.ein || {};
   const lost = !ref && sch.bell ? sch.bell : null;
-  const nameIn = (x, kk) => tnK(baseTone(DATA.tones[x.idx]), kk);
+  const nameIn = (x, kk) => tnK(baseTone(toneShift(x.idx, x.h)), kk);
   const opts = `<option value="">automatisch</option>` + mit.map((x) =>
     `<option value="${x.i + 1}"${ref && ref.i === x.i ? ' selected' : ''}>Glocke ${x.i + 1} (${esc(nameIn(x, k))})</option>`).join('')
     + (lost ? `<option value="${lost}" selected>Glocke ${lost} (ohne Nominal)</option>` : '');
@@ -384,9 +395,12 @@ function schreibHtml(mit) {
   // Sonderauswahl je Glocke
   const nSonder = mit.filter((x) => ks[x.i] !== undefined).length;
   const rows = mit.map((x) => {
-    const pc = SW.pcOf(x.s), cur = ks[x.i] !== undefined ? ein[x.i + 1] : null;
-    const o = SW.choices(pc, true).map((c) => `<option value="${c.q}"${c.q === cur ? ' selected' : ''}>${esc(nameIn(x, SW.windowNear(c.q, k)))}</option>`).join('');
-    return `<li><span>Glocke ${x.i + 1}</span><select data-ein="${x.i + 1}" aria-label="Schreibweise der Glocke ${x.i + 1}"><option value="">wie Geläut (${esc(nameIn(x, k))})</option>${o}</select></li>`;
+    // eigener Halbton und je einer darüber/darunter, mit angepasster Abweichung in 1/16
+    const cur = ks[x.i] !== undefined ? ein[x.i + 1] : null;
+    const o = [[-1, 'Halbton tiefer'], [0, 'eigener Ton'], [1, 'Halbton höher']].map(([h, lbl]) =>
+      `<optgroup label="${lbl}">` + SW.choices(SW.pcOf(x.s0 + h), true).map((c) =>
+        `<option value="${c.q}"${c.q === cur ? ' selected' : ''}>${esc(toneLabel(toneShift(x.idx, h), SW.windowNear(c.q, k)))}</option>`).join('') + '</optgroup>').join('');
+    return `<li><span>Glocke ${x.i + 1}</span><select data-ein="${x.i + 1}" aria-label="Schreibweise der Glocke ${x.i + 1}"><option value="">wie Geläut (${esc(toneLabel(DATA.tones[x.idx], k))})</option>${o}</select></li>`;
   }).join('');
   const open = document.querySelector('#motivBox .sw-ein')?.open || nSonder > 0;
   return `<div class="schreib"><label for="swBell">Schreibweise nach</label><select id="swBell">${opts}</select>${btns}</div>`
