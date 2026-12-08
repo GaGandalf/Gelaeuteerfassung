@@ -5,7 +5,7 @@ const KA = (() => {
   let ac = null, src = null;
   const audioCtx = () => (ac = ac || new (window.AudioContext || window.webkitAudioContext)());
   const prefKey = 'gelaeut-ka-view';
-  const tone = (f) => { const i = nearestIdx(f, a1()); return i === null ? '' : tn(DATA.tones[i]); };
+  const tone = (f) => { const i = nearestIdx(f, a1()); return i === null ? '' : tnK(DATA.tones[i], bellK(state.sel)); };
   const chart = SpectrumChart($('ka_chart'), {
     onHover(c) {
       $('ka_cur').textContent = c ? c.f.toFixed(1) + ' Hz' : '—';

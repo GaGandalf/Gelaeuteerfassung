@@ -23,7 +23,7 @@ function gelaeutFrom(s, id = null) {
   return {
     id, name: s.name || '', land: s.land || '', region: s.region || '', ort: s.ort || '', a1: s.a1 || 435,
     erfassung: s.erfassung === 'gesamt' ? 'gesamt' : 'einzel', ...(s.gesamt ? { gesamt: clone(s.gesamt) } : {}),
-    ...(s.schreib && s.schreib.bell ? { schreib: { bell: +s.schreib.bell, q: s.schreib.q ?? null } } : {}),
+    ...(s.schreib ? { schreib: { bell: +s.schreib.bell || null, q: s.schreib.q ?? null, ein: { ...(s.schreib.ein || {}) } } } : {}),
     bells: bells.map((b) => ({ ...newBell(), ...clone(b), f: { ...newBell().f, ...(b.f || {}) } })),
   };
 }
@@ -151,7 +151,7 @@ function renderTabs() {
     const nom = r.rows.nominal.ton;
     return `<button type="button" class="tab" role="tab" aria-selected="${i === state.sel}" data-i="${i}">
       <span class="tab-pic">${bellSvg(d > 0 && dmax ? d / dmax : 0.6, !(d > 0))}</span>
-      <span class="tab-txt"><b>${i + 1}</b>${nom ? `<em>${esc(tn(baseTone(nom)))}</em>` : ''}</span>
+      <span class="tab-txt"><b>${i + 1}</b>${nom ? (({ t, d }) => `<em>${esc(t)}</em><i class="dev16">${esc(d)}</i>`)(toneParts(nom, bellK(i))) : ''}</span>
       <span class="tab-name">${esc(b.name || 'Ohne Namen')}</span>
       <small>${d > 0 ? `Ø ${fmtKg(d)} mm` : 'Ø —'}</small>
     </button>`;
@@ -208,16 +208,16 @@ function renderComputed() {
       $(`c_${p.key}_b`).textContent = fmt(row.bezug, 2);
       $(`c_${p.key}_d`).innerHTML = row.dev === null ? '' : devHtml(row.dev);
     }
-    $(`c_${p.key}_t`).textContent = tn(row.ton) || '—';
-    $(`c_${p.key}_rt`).textContent = tn(row.refTon) || '—';
-    $(`c_${p.key}_mr`).textContent = row.refTon ? 'Ref. ' + tn(row.refTon) : '';
+    $(`c_${p.key}_t`).textContent = tnB(row.ton, state.sel) || '—';
+    $(`c_${p.key}_rt`).textContent = tnB(row.refTon, state.sel) || '—';
+    $(`c_${p.key}_mr`).textContent = row.refTon ? 'Ref. ' + tnB(row.refTon, state.sel) : '';
     $(`c_${p.key}_rh`).textContent = fmt(row.refHz, 2);
   }
   // Schlagton-Auswahl
   const sel = $('b_schlagton');
   const auto = DATA.rip.tones.includes(r.autoSchlag) ? r.autoSchlag : '';
-  sel.innerHTML = `<option value="">${auto ? `automatisch (${esc(tn(auto))})` : 'automatisch (aus Nominal)'}</option>` +
-    DATA.rip.tones.map((t) => `<option value="${esc(t)}">${esc(tn(t))}</option>`).join('');
+  sel.innerHTML = `<option value="">${auto ? `automatisch (${esc(tnB(auto, state.sel))})` : 'automatisch (aus Nominal)'}</option>` +
+    DATA.rip.tones.map((t) => `<option value="${esc(t)}">${esc(tnB(t, state.sel))}</option>`).join('');
   sel.value = b.schlagton || '';
   renderRippe(r, b);
 }
@@ -279,15 +279,15 @@ const OV_ROWS = [
   { label: 'Gewicht [kg]', get: (b) => num(b.gewicht) ?? '' },
   ...['nominal', 'unterton', 'prime', 'terz', 'quinte', 'oktave', 'dezime', 'undezime', 'duodezime', 'doppeloktave'].map((k) => ({
     label: { quinte: 'Quint' }[k] || PARTIALS.find((p) => p.key === k).label, key: k,
-    get: (b, r) => partialValue(r.rows[k]),
+    get: (b, r, i) => partialValue(r.rows[k], i),
   })),
 ];
-function partialValue(row) {
+function partialValue(row, i) {
   if (!row || row.measured === null) return '';
   const hz = Math.round(row.measured * 10) / 10;
   if (state.mode === 'hz') return hz;
-  if (state.mode === 'beides') return row.ton ? `${tn(row.ton)} (${hz.toFixed(1)} Hz)` : `${hz.toFixed(1)} Hz`;
-  return tn(row.ton) || '';
+  if (state.mode === 'beides') return row.ton ? `${tnB(row.ton, i)} (${hz.toFixed(1)} Hz)` : `${hz.toFixed(1)} Hz`;
+  return tnB(row.ton, i) || '';
 }
 function renderOverview() {
   updateSchreib();
@@ -303,11 +303,11 @@ function renderOverview() {
   }
   h += '</tr></thead><tbody>';
   for (const row of OV_ROWS) {
-    if (gesamtMode() && !state.g.bells.some((b, i) => row.get(b, comp[i]) !== '')) continue;
+    if (gesamtMode() && !state.g.bells.some((b, i) => row.get(b, comp[i], i) !== '')) continue;
     h += `<tr class="${row.key === 'nominal' ? 'nom' : ''}"><th>${row.label}</th>`;
     for (let i = 0; i < cols; i++) {
       const b = state.g.bells[i];
-      const v = b ? row.get(b, comp[i]) : '';
+      const v = b ? row.get(b, comp[i], i) : '';
       h += `<td class="${row.txt ? 'txt' : ''}${cur(i)}">${esc(typeof v === 'number' && row.key ? v.toFixed(1) : v)}</td>`;
     }
     h += '</tr>';
@@ -339,26 +339,39 @@ function motivGlocken() {
 function gelaeutMotiv() {
   const { mit, ohne, preview } = motivGlocken();
   updateSchreib(mit);
-  for (const x of mit) x.ton = tn(baseTone(DATA.tones[x.idx]));
+  for (const x of mit) x.ton = tnB(baseTone(DATA.tones[x.idx]), x.i);
   return { mit, ohne, preview, r: mit.length >= 2 ? motivAnalyse(mit) : null };
 }
 
 // ===== Schreibweise: Kreuz- oder b-Namen einheitlich für das ganze Geläut =====
-// Automatisch: möglichst wenige Vorzeichen; sonst nach der massgebenden Glocke (state.g.schreib = { bell: Nr, q })
+// Automatisch: möglichst wenige Vorzeichen; sonst nach der massgebenden Glocke.
+// Dazu je Glocke eine Sonderauswahl (z. B. ces′ statt h°), die nur diese Glocke betrifft.
+// state.g.schreib = { bell: Nr | null, q, ein: { Nr: q } }   (q = Stelle im Quintenzirkel, siehe SW)
+const SCH = { k: null, ks: [] };
+const bellK = (i) => SCH.ks[i] ?? SCH.k;           // Schreibweise (Fenster) für Glocke i (0-basiert)
+const tnB = (name, i) => tnK(name, bellK(i));
 function schreibInfo(mit = motivGlocken().mit) {
   const pcs = [...new Set(mit.map((x) => SW.pcOf(x.s)))];
-  const sch = state.g.schreib || null;
-  const ref = sch ? mit.find((x) => x.i + 1 === sch.bell) || null : null;
+  const sch = state.g.schreib || {}, ein = sch.ein || {};
+  const ref = sch.bell ? mit.find((x) => x.i + 1 === sch.bell) || null : null;
   const choices = ref ? SW.choices(SW.pcOf(ref.s)) : [];
-  const pick = choices.find((c) => c.q === sch?.q);
+  const pick = choices.find((c) => c.q === sch.q);
   const k = mit.length ? SW.windowFor(pcs, pick ? pick.q : null) : null;
-  return { mit, k, ref, choices };
+  // Sonderauswahl: nur gültig, wenn sie noch zum Ton der Glocke passt
+  const ks = [];
+  for (const x of mit) {
+    const q = ein[x.i + 1];
+    if (q !== undefined && SW.choices(SW.pcOf(x.s), true).some((c) => c.q === q)) ks[x.i] = SW.windowNear(q, k);
+  }
+  return { mit, k, ks, ref, choices };
 }
-function updateSchreib(mit) { SW.cur = schreibInfo(mit).k; }
+function updateSchreib(mit) { const r = schreibInfo(mit); SW.cur = SCH.k = r.k; SCH.ks = r.ks; }
 window.updateSchreib = updateSchreib;
+window.bellK = bellK;
 function schreibHtml(mit) {
-  const { k, ref, choices } = schreibInfo(mit);
-  const lost = !ref && state.g.schreib ? state.g.schreib.bell : null;
+  const { k, ks, ref, choices } = schreibInfo(mit);
+  const sch = state.g.schreib || {}, ein = sch.ein || {};
+  const lost = !ref && sch.bell ? sch.bell : null;
   const nameIn = (x, kk) => tnK(baseTone(DATA.tones[x.idx]), kk);
   const opts = `<option value="">automatisch</option>` + mit.map((x) =>
     `<option value="${x.i + 1}"${ref && ref.i === x.i ? ' selected' : ''}>Glocke ${x.i + 1} (${esc(nameIn(x, k))})</option>`).join('')
@@ -368,32 +381,51 @@ function schreibHtml(mit) {
     ? `<span class="seg sw-seg" role="group" aria-label="Schreibweise der Glocke ${ref.i + 1}">` + choices.map((c) =>
       `<button type="button" data-q="${c.q}" aria-pressed="${SW.qOf(c.pc, k) === c.q}">${esc(nameIn(ref, SW.windowFor([c.pc], c.q)))}</button>`).join('') + '</span>'
     : `<span class="hint">${hint}</span>`;
-  return `<div class="schreib"><label for="swBell">Schreibweise nach</label><select id="swBell">${opts}</select>${btns}</div>`;
+  // Sonderauswahl je Glocke
+  const nSonder = mit.filter((x) => ks[x.i] !== undefined).length;
+  const rows = mit.map((x) => {
+    const pc = SW.pcOf(x.s), cur = ks[x.i] !== undefined ? ein[x.i + 1] : null;
+    const o = SW.choices(pc, true).map((c) => `<option value="${c.q}"${c.q === cur ? ' selected' : ''}>${esc(nameIn(x, SW.windowNear(c.q, k)))}</option>`).join('');
+    return `<li><span>Glocke ${x.i + 1}</span><select data-ein="${x.i + 1}" aria-label="Schreibweise der Glocke ${x.i + 1}"><option value="">wie Geläut (${esc(nameIn(x, k))})</option>${o}</select></li>`;
+  }).join('');
+  const open = document.querySelector('#motivBox .sw-ein')?.open || nSonder > 0;
+  return `<div class="schreib"><label for="swBell">Schreibweise nach</label><select id="swBell">${opts}</select>${btns}</div>`
+    + `<details class="sw-ein"${open ? ' open' : ''}><summary>Sonderauswahl je Glocke${nSonder ? ` <span class="cnt">${nSonder}</span>` : ''}</summary><ul>${rows}</ul></details>`;
 }
-// Massgebende Glocke mitführen, wenn Glocken verschoben, eingefügt oder gelöscht werden
+// Bezüge auf Glocken mitführen, wenn Glocken verschoben, eingefügt oder gelöscht werden
 function keepSchreib(mutate) {
-  const sch = state.g.schreib, ref = sch && state.g.bells[sch.bell - 1];
+  const sch = state.g.schreib, bells = state.g.bells;
+  if (!sch) return mutate();
+  const ref = sch.bell ? bells[sch.bell - 1] : null;
+  const ein = Object.entries(sch.ein || {}).map(([n, q]) => [bells[n - 1], q]);
   mutate();
-  if (!ref) return;
-  const n = state.g.bells.indexOf(ref) + 1;
-  state.g.schreib = n ? { ...sch, bell: n } : null;
+  const nr = (b) => (b ? state.g.bells.indexOf(b) + 1 : 0);
+  const n = nr(ref);
+  state.g.schreib = cleanSchreib({ bell: n || null, q: n ? sch.q : null, ein: Object.fromEntries(ein.map(([b, q]) => [nr(b), q]).filter(([m]) => m)) });
 }
+const cleanSchreib = (v) => (v && (v.bell || Object.keys(v.ein || {}).length) ? v : null);
 function setSchreib(v) {
-  state.g.schreib = v; setDirty(true);
+  state.g.schreib = cleanSchreib(v); setDirty(true);
   renderTabs(); renderComputed(); renderOverview();
   if (window.GE && gesamtMode()) GE.refresh();
 }
 $('motivBox').addEventListener('change', (e) => {
+  const sch = state.g.schreib || {}, ein = { ...(sch.ein || {}) };
+  if (e.target.dataset.ein) {
+    const n = e.target.dataset.ein;
+    if (e.target.value === '') delete ein[n]; else ein[n] = +e.target.value;
+    return setSchreib({ ...sch, ein });
+  }
   if (e.target.id !== 'swBell') return;
   const nr = +e.target.value;
-  if (!nr) return setSchreib(null);
+  if (!nr) return setSchreib({ bell: null, q: null, ein });
   // Vorschlag: die Schreibweise, die diese Glocke im Moment hat
   const { mit, k } = schreibInfo(), x = mit.find((m) => m.i + 1 === nr); if (!x) return;
-  setSchreib({ bell: nr, q: SW.qOf(SW.pcOf(x.s), k) });
+  setSchreib({ bell: nr, q: SW.qOf(SW.pcOf(x.s), k), ein });
 });
 $('motivBox').addEventListener('click', (e) => {
   const b = e.target.closest('.sw-seg button[data-q]'); if (!b || !state.g.schreib) return;
-  setSchreib({ bell: state.g.schreib.bell, q: +b.dataset.q });
+  setSchreib({ ...state.g.schreib, q: +b.dataset.q });
 });
 // Für den Export: „Gloria auf g'“ oder '' wenn kein Motiv gefunden
 function motivText() {
@@ -461,7 +493,7 @@ function renderSaved() {
     dl.innerHTML = `<summary>${esc(lk === '_' ? 'Ohne Land' : LAENDER[lk].name)}<span class="cnt">${total}</span></summary>`;
     const regs = [...rm.keys()].sort((x, y) => (x === '_') - (y === '_') || coll(x, y));
     for (const rk of regs) {
-      const list = rm.get(rk).sort((x, y) => coll(x.name || '', y.name || ''));
+      const list = rm.get(rk).sort((x, y) => coll(x.ort || '', y.ort || '') || coll(x.name || '', y.name || ''));
       const dr = document.createElement('details'); dr.className = 'lvl2'; dr.dataset.key = lk + '|' + rk; dr.open = openSet.has(dr.dataset.key);
       const label = rk === '_' ? (lk === '_' ? 'Ohne Angabe' : `Ohne ${LAENDER[lk].label}`) : rk;
       dr.innerHTML = `<summary>${esc(label)}<span class="cnt">${list.length}</span></summary>`;
@@ -471,7 +503,7 @@ function renderSaved() {
         if (s.id === state.g.id) li.className = 'active';
         const n = (s.bells || []).length;
         const when = s.updatedAt ? new Date(s.updatedAt).toLocaleDateString('de-CH') : '';
-        li.innerHTML = `<button type="button" class="saved-open"><strong>${esc(s.name || 'Ohne Namen')}</strong><span>${esc(s.ort ? s.ort + ' · ' : '')}${n} ${n === 1 ? 'Glocke' : 'Glocken'}${when ? ' · ' + when : ''}</span></button><button type="button" class="icon-btn" title="Geläut löschen">Löschen</button>`;
+        li.innerHTML = `<button type="button" class="saved-open"><strong>${esc(s.ort || s.name || 'Ohne Namen')}</strong>${s.ort && s.name ? `<em>${esc(s.name)}</em>` : ''}<span>${n} ${n === 1 ? 'Glocke' : 'Glocken'}${when ? ' · ' + when : ''}</span></button><button type="button" class="icon-btn" title="Geläut löschen">Löschen</button>`;
         li.children[0].onclick = () => openSaved(s);
         li.children[1].onclick = (e) => armButton(e.currentTarget, 'Sicher?', () => deleteSaved(s));
         ul.appendChild(li);

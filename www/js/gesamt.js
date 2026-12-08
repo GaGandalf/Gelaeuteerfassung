@@ -8,7 +8,7 @@ const GE = (() => {
   let cur = null; // Aufnahme dieser Sitzung: { g, samples, sr, name, P }
   let ac = null, src = null, detailStep = -1, detailBell = null;
   const audioCtx = () => (ac = ac || new (window.AudioContext || window.webkitAudioContext)());
-  const tone = (f) => { const i = nearestIdx(f, a1()); return i === null ? '' : tn(DATA.tones[i]); };
+  const tone = (f, n) => { const i = nearestIdx(f, a1()); return i === null ? '' : n && window.bellK ? tnK(DATA.tones[i], bellK(n - 1)) : tn(DATA.tones[i]); };
   const fmtT = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
   function ge() {
@@ -406,7 +406,7 @@ const GE = (() => {
 <td class="pl">${j === 0 && a ? `<button type="button" class="play${playing && playing.step === i ? ' on' : ''}" data-step="${i}" data-label="${i + 1}. Abschnitt anhören" aria-label="${i + 1}. Abschnitt anhören" title="Abschnitt anhören: vom ${i + 1}. Einsatz bis zum nächsten">${playing && playing.step === i ? '■' : '▶'}</button>` : ''}</td>
             <td class="c-zeit">${j === 0 ? `${i + 1}.` : ''}</td><td class="n c-zeit">${j === 0 ? s.t.toFixed(1) + ' s' : ''}</td>
             <td>${v.n ? `<b>Glocke ${v.n}</b>${b && b.name ? ` <small class="dim">${esc(b.name)}</small>` : ''}` : '<span class="dim">—</span>'}</td>
-            <td class="n num">${v.f ? v.f.toFixed(1) : '—'}</td><td class="ton">${v.f ? tone(v.f) : ''}</td>
+            <td class="n num">${v.f ? v.f.toFixed(1) : '—'}</td><td class="ton">${v.f ? tone(v.f, v.n) : ''}</td>
             <td>${v.fixed ? '<span class="tag">von Hand</span>' : v.unsure ? '<span class="tag warn">unsicher</span>' : ''}</td>
 </tr>`);
         });
@@ -423,7 +423,7 @@ const GE = (() => {
   let pinned = null;
   const chart = SpectrumChart($('ge_chart'), {
     log: true, fmin: 80, fmax: 4000, range: 60, labels: 8,
-    onPin(c) { pinned = c; $('ge_pin').textContent = c.f.toFixed(1) + ' Hz'; $('ge_pinT').textContent = tone(c.f); $('ge_take').disabled = !detailBell; },
+    onPin(c) { pinned = c; $('ge_pin').textContent = c.f.toFixed(1) + ' Hz'; $('ge_pinT').textContent = tone(c.f, detailBell); $('ge_take').disabled = !detailBell; },
   });
   function renderDetail() {
     const ana = ge().ana, s = ana && ana.steps[detailStep];
@@ -435,7 +435,7 @@ const GE = (() => {
     const R = result(), v = R && detailBell && R.bells[detailBell];
     pinned = null; $('ge_take').disabled = true;
     if (v) { const p = peaks.reduce((best, q) => (Math.abs(q.f - v.f) < Math.abs((best ? best.f : 1e9) - v.f) ? q : best), null); if (p) chart.pin({ f: p.f, db: p.db }); }
-    $('ge_pin').textContent = v ? v.f.toFixed(1) + ' Hz' : '—'; $('ge_pinT').textContent = v ? tone(v.f) : '';
+    $('ge_pin').textContent = v ? v.f.toFixed(1) + ' Hz' : '—'; $('ge_pinT').textContent = v ? tone(v.f, detailBell) : '';
     $('ge_take').textContent = detailBell ? `Als Oktave von Glocke ${detailBell} übernehmen` : 'Als Oktave übernehmen';
     requestAnimationFrame(() => chart.draw());
   }

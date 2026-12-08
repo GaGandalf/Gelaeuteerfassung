@@ -117,8 +117,10 @@ const SW = (() => {
   const ALL = []; for (let q = -8; q <= 12; q++) ALL.push(info(q));
   const BY_NAME = Object.fromEntries(ALL.map((x) => [x.name, x]));
   const qIn = (pc, k) => ALL.find((x) => x.pc === pc && x.q >= k && x.q <= k + 11);
-  // Namen für einen Halbton, die eine Bezugsglocke tragen darf (ohne fes/his)
-  const choices = (pc) => ALL.filter((x) => x.pc === pc && x.q >= -7 && x.q <= 11);
+  // Namen für einen Halbton, die eine Bezugsglocke tragen darf (ohne fes/his); wide: auch fes/his (Sonderauswahl)
+  const choices = (pc, wide = false) => ALL.filter((x) => x.pc === pc && (wide || (x.q >= -7 && x.q <= 11)));
+  // Fenster, das q enthält und möglichst nahe am Fenster k0 des Geläuts liegt (Sonderauswahl einer Glocke)
+  const windowNear = (q, k0) => Math.min(Math.max(k0 ?? -4, q - 11), q);
   // Bestes Fenster für die Halbtöne der Glocken; ref = q der massgebenden Glocke (oder null)
   function windowFor(pcs, ref = null) {
     let best = null;
@@ -152,12 +154,21 @@ const SW = (() => {
     if (k === null || k === undefined) return name;
     return String(name).replace(/([A-Za-z]+\d?)(?:\/[A-Za-z]+\d?)?/g, (all, a) => token(a, k));
   }
-  return { windowFor, spell, choices, qOf: (pc, k) => qIn(pc, k).q, pcOf: (s) => mod(9 + s, 12), nameOf: (q) => info(q).name, cur: null };
+  return { windowFor, windowNear, spell, choices, qOf: (pc, k) => qIn(pc, k).q, pcOf: (s) => mod(9 + s, 12), cur: null };
 })();
 
 // Anzeige der Tonnamen mit Oktavstrichen: gis0/as0 → gis°/as°, g1 → g', g2 → g'', A1 → A₁
 // Doppelnamen werden nach der aktuellen Schreibweise (SW.cur) vereinheitlicht.
 function tn(name) { return name ? tnK(name, SW.cur) : ''; }
+// Ton mit Abweichung in 1/16-Halbtönen: 'f1 +3' → { t: "f'", d: '+3' }; Grenzfälle ('c5 -8 ; h4 +8') → erster Teil
+function toneParts(name, k = SW.cur) {
+  if (!name) return { t: '', d: '' };
+  const first = name.split(';')[0].trim(), m = first.match(/^(\S+)(?:\s+([+-]\d+))?$/);
+  if (!m) return { t: tnK(first, k), d: '' };
+  const d = m[2] ? Number(m[2]) : 0;
+  return { t: tnK(m[1], k), d: d > 0 ? '+' + d : d < 0 ? '-' + Math.abs(d) : '±0' };
+}
+function toneLabel(name, k = SW.cur) { const p = toneParts(name, k); return p.d ? `${p.t} ${p.d}` : p.t; }
 function tnK(name, k) {
   if (!name) return '';
   return SW.spell(String(name), k).replace(/([A-Za-z]+)(\d)/g, (m, n, d) => {

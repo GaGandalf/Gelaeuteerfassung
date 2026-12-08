@@ -76,7 +76,7 @@ async function buildXlsx() {
   for (let i = 0; i < cols; i++) {
     const c = 3 + i;
     setCell(3, c, String(i + 1));
-    OV_ROWS.forEach((row, k) => setCell(4 + k, c, g.bells[i] ? row.get(g.bells[i], comp[i]) : ''));
+    OV_ROWS.forEach((row, k) => setCell(4 + k, c, g.bells[i] ? row.get(g.bells[i], comp[i], i) : ''));
   }
 
   if (cols > 5) {
@@ -124,15 +124,6 @@ $('btnExport').onclick = async () => {
 };
 
 // ===== Text-Export (z. B. für Mitteilungen) =====
-// Ton in Glockenschreibweise: Oktave als ° ' '' …, Doppelnamen bleiben (cis'/des')
-function toneLabel(name) {
-  if (!name) return '';
-  const first = name.split(';')[0].trim();
-  const m = first.match(/^(\S+)(?:\s+([+-]\d+))?$/);
-  if (!m) return tn(first);
-  const d = m[2] ? Number(m[2]) : 0;
-  return `${tn(m[1])} ${d > 0 ? '+' + d : d < 0 ? '-' + Math.abs(d) : '±0'}`;
-}
 const chNum = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "'");
 function roundKg(v) { const s = v < 100 ? 5 : v < 1000 ? 10 : 50; return Math.round(v / s) * s; }
 function gelaeutText() {
@@ -143,7 +134,7 @@ function gelaeutText() {
     const r = computeBell(b, a1());
     const lines = [`*Glocke ${i + 1}*`];
     if ((b.name || '').trim()) lines.push(b.name.trim());
-    if (r.rows.nominal.ton) lines.push(`Ton: ${toneLabel(r.rows.nominal.ton)}`);
+    if (r.rows.nominal.ton) lines.push(`Ton: ${toneLabel(r.rows.nominal.ton, bellK(i))}`);
     const g = num(b.gewicht);
     if (g) lines.push(`Gewicht: ${chNum(g)}kg`);
     else if (r.range) lines.push(`Gewicht: ca. ${chNum(roundKg(r.range[2].v))}kg`);
