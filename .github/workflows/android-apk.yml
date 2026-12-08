@@ -37,17 +37,6 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           grep -q RECORD_AUDIO $M || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n</manifest>#' $M
           grep -n "uses-permission" $M
-      - name: Fester Signierschlüssel (damit Updates sich drüber installieren lassen)
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
-        run: |
-          mkdir -p ~/.android
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-            keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -i "SHA-256" || true
-          else
-            echo "::warning::Secret ANDROID_DEBUG_KEYSTORE fehlt – die App wird mit einem zufälligen Schlüssel signiert und lässt sich nicht als Update installieren."
-          fi
       - name: APK bauen
         working-directory: android
         run: |
@@ -55,6 +44,25 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace
       - name: APK umbenennen
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Gelaeut-Erfassung.apk
+      # Mit festem Schlüssel signieren, damit sich jede Version über die alte installieren lässt
+      - name: Mit festem Schlüssel signieren
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::Secret ANDROID_DEBUG_KEYSTORE fehlt – die App bleibt mit einem zufälligen Schlüssel signiert und lässt sich nicht als Update installieren."
+            exit 0
+          fi
+          KS="$RUNNER_TEMP/app.keystore"
+          echo "$KEYSTORE_B64" | base64 -d > "$KS"
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android Gelaeut-Erfassung.apk
+          WANT=$(keytool -list -keystore "$KS" -storepass android -alias androiddebugkey | sed -n 's/.*(SHA-256): //p' | tr -d ':' | tr 'A-F' 'a-f')
+          GOT=$("$BT/apksigner" verify --print-certs Gelaeut-Erfassung.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          rm -f "$KS"
+          echo "Schlüssel erwartet: $WANT"
+          echo "APK signiert mit:   $GOT"
+          if [ -z "$WANT" ] || [ "$WANT" != "$GOT" ]; then echo "::error::APK ist nicht mit dem festen Schlüssel signiert"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: Gelaeut-Erfassung-APK

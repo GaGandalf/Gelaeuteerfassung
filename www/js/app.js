@@ -359,13 +359,22 @@ window.updateSchreib = updateSchreib;
 function schreibHtml(mit) {
   const { k, ref, choices } = schreibInfo(mit);
   const nameIn = (x, kk) => tnK(baseTone(DATA.tones[x.idx]), kk);
+  const sch = state.g.schreib, lost = sch && !ref ? sch.bell : null;
   const opts = `<option value="">automatisch</option>` + mit.map((x) =>
-    `<option value="${x.i + 1}"${ref && ref.i === x.i ? ' selected' : ''}>Glocke ${x.i + 1} (${esc(nameIn(x, k))})</option>`).join('');
+    `<option value="${x.i + 1}"${ref && ref.i === x.i ? ' selected' : ''}>Glocke ${x.i + 1} (${esc(nameIn(x, k))})</option>`).join('')
+    + (lost ? `<option value="${lost}" selected>Glocke ${lost} (ohne Nominal)</option>` : '');
   const btns = ref && choices.length > 1
     ? `<span class="seg sw-seg" role="group" aria-label="Schreibweise der Glocke ${ref.i + 1}">` + choices.map((c) =>
       `<button type="button" data-q="${c.q}" aria-pressed="${SW.qOf(c.pc, k) === c.q}">${esc(nameIn(ref, SW.windowFor([c.pc], c.q)))}</button>`).join('') + '</span>'
-    : ref ? '<span class="hint">nur eine Schreibweise möglich</span>' : '<span class="hint">möglichst wenige Vorzeichen</span>';
+    : ref ? '<span class="hint">nur eine Schreibweise möglich</span>'
+      : lost ? '<span class="hint">Glocke ohne Nominal – bis dahin automatisch</span>' : '<span class="hint">möglichst wenige Vorzeichen</span>';
   return `<div class="schreib"><label for="swBell">Schreibweise nach</label><select id="swBell">${opts}</select>${btns}</div>`;
+}
+// Massgebende Glocke mitführen, wenn Glocken verschoben, eingefügt oder gelöscht werden
+function schreibRenum(fn) {
+  const sch = state.g.schreib; if (!sch) return;
+  const n = fn(sch.bell);
+  state.g.schreib = n ? { ...sch, bell: n } : null;
 }
 function setSchreib(v) {
   state.g.schreib = v; setDirty(true);
@@ -377,7 +386,7 @@ $('motivBox').addEventListener('change', (e) => {
   const nr = +e.target.value;
   if (!nr) return setSchreib(null);
   // Vorschlag: die Schreibweise, die diese Glocke im Moment hat
-  const { mit, k } = schreibInfo(), x = mit.find((m) => m.i + 1 === nr);
+  const { mit, k } = schreibInfo(), x = mit.find((m) => m.i + 1 === nr); if (!x) return;
   setSchreib({ bell: nr, q: SW.qOf(SW.pcOf(x.s), k) });
 });
 $('motivBox').addEventListener('click', (e) => {
@@ -510,18 +519,21 @@ function moveBell(dir) {
   const i = state.sel, j = i + dir, arr = state.g.bells;
   if (j < 0 || j >= arr.length) return;
   [arr[i], arr[j]] = [arr[j], arr[i]];
+  schreibRenum((n) => (n === i + 1 ? j + 1 : n === j + 1 ? i + 1 : n));
   state.sel = j; setDirty(true); renderBell();
 }
 $('btnLeft').onclick = () => moveBell(-1);
 $('btnRight').onclick = () => moveBell(1);
 $('btnDup').onclick = () => {
   const c = clone(bell()); c.name = c.name ? c.name + ' (Kopie)' : '';
-  state.g.bells.splice(state.sel + 1, 0, c); state.sel++;
+  state.g.bells.splice(state.sel + 1, 0, c);
+  schreibRenum((n) => (n > state.sel + 1 ? n + 1 : n)); state.sel++;
   setDirty(true); renderBell();
 };
 $('btnDel').onclick = (e) => armButton(e.currentTarget, 'Wirklich entfernen?', () => {
   if (state.g.bells.length < 2) return;
   state.g.bells.splice(state.sel, 1);
+  schreibRenum((n) => (n === state.sel + 1 ? null : n > state.sel + 1 ? n - 1 : n));
   state.sel = Math.min(state.sel, state.g.bells.length - 1);
   setDirty(true); renderBell();
 });
