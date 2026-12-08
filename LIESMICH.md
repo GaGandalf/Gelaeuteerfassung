@@ -39,6 +39,8 @@ Unter den Geläut-Angaben wählt man die Art der Erfassung (wird pro Geläut ges
      lassen sich auf der Wellenform verschieben. Den **Beginn der Auswertung** kann man nachträglich nach hinten
      schieben (Griff „Beginn“ unten an der Wellenform oder Feld „Auswertung ab“), wenn vorher Störendes aufgenommen wurde.
      In die Aufnahme kann man hineinzoomen (Mausrad, zwei Finger oder Knöpfe − / + / Alles), um die Einsätze genau zu setzen.
+     Mit ▶ in der Ergebnistabelle hört man den Abschnitt vom jeweiligen Einsatz bis zum nächsten; „Abspielen“ oben spielt
+     die ganze Aufnahme bzw. im Zoom den sichtbaren Ausschnitt.
   3. **Ergebnis:** Oktave je Glocke. Passt die Tonhöhe nicht zur Nummer, erscheint ein Hinweis. Ein Tipp auf eine Zeile zeigt,
      was mit diesem Einsatz neu dazukam; dort kann man eine andere Spitze wählen. **Als Glocken übernehmen** trägt die Oktaven ein.
 
