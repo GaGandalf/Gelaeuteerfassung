@@ -11,6 +11,9 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-24.04
+    env:
+      KS_PASS: android
+      KS_ALIAS: androiddebugkey
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -53,8 +56,8 @@ jobs:
         run: |
           chmod +x gradlew
           SIGN=()
-          [ -n "$KS" ] && SIGN=(-Pandroid.injected.signing.store.file="$KS" -Pandroid.injected.signing.store.password=android
-            -Pandroid.injected.signing.key.alias=androiddebugkey -Pandroid.injected.signing.key.password=android)
+          [ -n "$KS" ] && SIGN=(-Pandroid.injected.signing.store.file="$KS" -Pandroid.injected.signing.store.password="$KS_PASS"
+            -Pandroid.injected.signing.key.alias="$KS_ALIAS" -Pandroid.injected.signing.key.password="$KS_PASS")
           ./gradlew assembleDebug "${SIGN[@]}" --no-daemon --stacktrace
       - name: APK umbenennen
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Gelaeut-Erfassung.apk
@@ -62,7 +65,7 @@ jobs:
         if: env.KS != ''
         run: |
           fp() { sed -n 's/.*SHA-\?256[^:]*: *//p' | head -1; }
-          WANT=$(keytool -list -keystore "$KS" -storepass android -alias androiddebugkey | fp)
+          WANT=$(keytool -list -keystore "$KS" -storepass "$KS_PASS" -alias "$KS_ALIAS" | fp)
           GOT=$(keytool -printcert -jarfile Gelaeut-Erfassung.apk | fp)
           rm -f "$KS"
           echo "Schlüssel: $WANT"; echo "APK:       $GOT"

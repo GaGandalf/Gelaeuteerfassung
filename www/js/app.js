@@ -352,21 +352,22 @@ function schreibInfo(mit = motivGlocken().mit) {
   const choices = ref ? SW.choices(SW.pcOf(ref.s)) : [];
   const pick = choices.find((c) => c.q === sch?.q);
   const k = mit.length ? SW.windowFor(pcs, pick ? pick.q : null) : null;
-  return { mit, k, ref, choices, lost: sch && !ref ? sch.bell : null };
+  return { mit, k, ref, choices };
 }
 function updateSchreib(mit) { SW.cur = schreibInfo(mit).k; }
 window.updateSchreib = updateSchreib;
 function schreibHtml(mit) {
-  const { k, ref, choices, lost } = schreibInfo(mit);
+  const { k, ref, choices } = schreibInfo(mit);
+  const lost = !ref && state.g.schreib ? state.g.schreib.bell : null;
   const nameIn = (x, kk) => tnK(baseTone(DATA.tones[x.idx]), kk);
   const opts = `<option value="">automatisch</option>` + mit.map((x) =>
     `<option value="${x.i + 1}"${ref && ref.i === x.i ? ' selected' : ''}>Glocke ${x.i + 1} (${esc(nameIn(x, k))})</option>`).join('')
     + (lost ? `<option value="${lost}" selected>Glocke ${lost} (ohne Nominal)</option>` : '');
+  const hint = ref ? 'nur eine Schreibweise möglich' : lost ? 'Glocke ohne Nominal – bis dahin automatisch' : 'möglichst wenige Vorzeichen';
   const btns = ref && choices.length > 1
     ? `<span class="seg sw-seg" role="group" aria-label="Schreibweise der Glocke ${ref.i + 1}">` + choices.map((c) =>
       `<button type="button" data-q="${c.q}" aria-pressed="${SW.qOf(c.pc, k) === c.q}">${esc(nameIn(ref, SW.windowFor([c.pc], c.q)))}</button>`).join('') + '</span>'
-    : ref ? '<span class="hint">nur eine Schreibweise möglich</span>'
-      : lost ? '<span class="hint">Glocke ohne Nominal – bis dahin automatisch</span>' : '<span class="hint">möglichst wenige Vorzeichen</span>';
+    : `<span class="hint">${hint}</span>`;
   return `<div class="schreib"><label for="swBell">Schreibweise nach</label><select id="swBell">${opts}</select>${btns}</div>`;
 }
 // Massgebende Glocke mitführen, wenn Glocken verschoben, eingefügt oder gelöscht werden
