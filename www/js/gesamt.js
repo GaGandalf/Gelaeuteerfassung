@@ -85,49 +85,61 @@ const GE = (() => {
   // ----- Wellenform mit verschiebbaren Einsatzmarken -----
   const wave = (() => {
     const canvas = $('ge_wave'), ctx = canvas.getContext('2d');
-    let data = null, sr = 8000, W = 0, H = 0, dpr = 1, env = null, marks = [], labels = [], segs = [], drag = -1, dragX = 0, start = 0;
+    let data = null, sr = 8000, W = 0, H = 0, dpr = 1, peak = 1, marks = [], labels = [], segs = [], drag = -1, dragX = 0, start = 0;
+    let v0 = 0, v1 = 1; // sichtbarer Zeitbereich [s]
     const GRIP = 20; // Höhe des Griffs „Beginn“ am unteren Rand
-    const START = -2; // drag-Wert für den Beginn-Griff
+    const START = -2, PAN = -3, PINCH = -4; // Sonderwerte für drag
+    const MIN_SPAN = 2; // stärkster Zoom: 2 s über die ganze Breite
     const css = (n) => getComputedStyle(canvas).getPropertyValue(n).trim();
     const dur = () => (data ? data.length / sr : 1);
-    const xOf = (t) => (t / dur()) * W, tOf = (x) => Math.max(0, Math.min(dur(), (x / W) * dur()));
-    function resize() { dpr = devicePixelRatio || 1; const r = canvas.getBoundingClientRect(); W = r.width; H = r.height; canvas.width = W * dpr; canvas.height = H * dpr; env = null; draw(); }
-    function envelope() {
-      const cols = Math.max(1, Math.floor(W)), per = data.length / cols, mx = new Float32Array(cols);
-      for (let c = 0; c < cols; c++) {
-        let hi = 0; const a = Math.floor(c * per), b = Math.min(data.length, Math.floor((c + 1) * per));
-        for (let i = a; i < b; i += Math.max(1, Math.floor((b - a) / 300))) { const v = Math.abs(data[i]); if (v > hi) hi = v; }
-        mx[c] = hi;
-      }
-      let peak = 1e-9; for (const v of mx) peak = Math.max(peak, v);
-      return { mx, peak };
+    const xOf = (t) => ((t - v0) / (v1 - v0)) * W;
+    const tOf = (x) => Math.max(0, Math.min(dur(), v0 + (x / W) * (v1 - v0)));
+    const zoomed = () => v1 - v0 < dur() - 1e-6;
+    function resize() { dpr = devicePixelRatio || 1; const r = canvas.getBoundingClientRect(); W = r.width; H = r.height; canvas.width = W * dpr; canvas.height = H * dpr; draw(); }
+    function setView(a, b) {
+      const d = dur(), span = Math.min(d, Math.max(MIN_SPAN, b - a));
+      a = Math.max(0, Math.min(d - span, a)); v0 = a; v1 = a + span;
+      draw(); info();
+    }
+    function zoomAt(t, f) { const span = (v1 - v0) * f; setView(t - (t - v0) * (span / (v1 - v0)), t - (t - v0) * (span / (v1 - v0)) + span); }
+    function info() {
+      $('ge_zall').disabled = !zoomed(); $('ge_zout').disabled = !zoomed(); $('ge_zin').disabled = !data || v1 - v0 <= MIN_SPAN + 1e-6;
+      $('ge_waveInfo').textContent = zoomed() ? `Zoom ×${(dur() / (v1 - v0)).toFixed(dur() / (v1 - v0) < 10 ? 1 : 0)} · ${v0.toFixed(1)}–${v1.toFixed(1)} s` : '';
     }
     function draw() {
       if (!W) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
       if (!data) return;
-      env = env || envelope();
       const top = 18, mid = top + (H - top) / 2, amp = (H - top) / 2 - 2;
       ctx.fillStyle = css('--sel');
       for (const [a, b] of segs) ctx.fillRect(xOf(a), top, Math.max(1, xOf(b) - xOf(a)), H - top);
+      // Hüllkurve des sichtbaren Bereichs (Massstab der ganzen Aufnahme, damit Lautstärken vergleichbar bleiben)
       ctx.fillStyle = css('--wave');
-      for (let c = 0; c < env.mx.length; c++) { const h = (env.mx[c] / env.peak) * amp; ctx.fillRect(c, mid - h, 1, Math.max(1, 2 * h)); }
-      ctx.fillStyle = css('--muted'); ctx.font = '10px ' + css('--f-mono'); ctx.textBaseline = 'bottom';
-      const d = dur(), step = [5, 10, 15, 30, 60, 120].find((v) => (d / v) * 46 <= W) || 300;
-      for (let t = step; t < d; t += step) { const x = xOf(t); ctx.fillRect(x, H - 4, 1, 4); ctx.fillText(t + ' s', x + 2, H - 4); }
+      const cols = Math.max(1, Math.floor(W)), s0 = v0 * sr, per = ((v1 - v0) * sr) / cols;
+      for (let c = 0; c < cols; c++) {
+        const ia = Math.floor(s0 + c * per), ib = Math.min(data.length, Math.max(ia + 1, Math.floor(s0 + (c + 1) * per)));
+        let hi = 0; for (let i = ia; i < ib; i += Math.max(1, Math.floor((ib - ia) / 300))) { const v = Math.abs(data[i]); if (v > hi) hi = v; }
+        const h = Math.min(1, hi / peak) * amp; ctx.fillRect(c, mid - h, 1, Math.max(1, 2 * h));
+      }
+      ctx.fillStyle = css('--muted'); ctx.font = '10px ' + css('--f-mono'); ctx.textBaseline = 'bottom'; ctx.textAlign = 'left';
+      const span = v1 - v0, step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120].find((v) => (span / v) * 46 <= W) || 300;
+      for (let t = Math.ceil(v0 / step) * step; t < v1; t += step) { if (t <= 0) continue; const x = xOf(t); ctx.fillRect(x, H - 4, 1, 4); ctx.fillText(+t.toFixed(1) + ' s', x + 2, H - 4); }
       // Beginn der Auswertung: Teil davor abgedunkelt, Griff unten
       const sx = Math.round(drag === START ? dragX : xOf(start)) + 0.5;
-      ctx.fillStyle = css('--bg'); ctx.globalAlpha = .85; ctx.fillRect(0, top, sx, H - top); ctx.globalAlpha = 1;
-      ctx.strokeStyle = css('--ink'); ctx.lineWidth = drag === START ? 2 : 1.5; ctx.setLineDash([4, 3]);
-      ctx.beginPath(); ctx.moveTo(sx, top); ctx.lineTo(sx, H); ctx.stroke(); ctx.setLineDash([]);
-      ctx.font = '600 11px ' + css('--f-mono'); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-      const gt = '▸ Beginn', gw = ctx.measureText(gt).width + 12, gx = Math.min(W - gw, Math.max(0, sx - 1));
-      ctx.fillStyle = css('--ink'); ctx.fillRect(gx, H - GRIP, gw, GRIP);
-      ctx.fillStyle = css('--bg'); ctx.fillText(gt, gx + 6, H - GRIP / 2);
+      ctx.fillStyle = css('--bg'); ctx.globalAlpha = .85; ctx.fillRect(0, top, Math.max(0, Math.min(W, sx)), H - top); ctx.globalAlpha = 1;
+      if (sx >= -1 && sx <= W + 1) {
+        ctx.strokeStyle = css('--ink'); ctx.lineWidth = drag === START ? 2 : 1.5; ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(sx, top); ctx.lineTo(sx, H); ctx.stroke(); ctx.setLineDash([]);
+        ctx.font = '600 11px ' + css('--f-mono'); ctx.textBaseline = 'middle';
+        const gt = '▸ Beginn', gw = ctx.measureText(gt).width + 12, gx = Math.min(W - gw, Math.max(0, sx - 1));
+        ctx.fillStyle = css('--ink'); ctx.fillRect(gx, H - GRIP, gw, GRIP);
+        ctx.fillStyle = css('--bg'); ctx.fillText(gt, gx + 6, H - GRIP / 2);
+      }
       ctx.font = '600 11px ' + css('--f-mono'); ctx.textBaseline = 'top';
       let lastR = -Infinity;
       marks.forEach((t, i) => {
         const x = Math.round(drag === i ? dragX : xOf(t)) + 0.5;
+        if (x < -2 || x > W + 2) return;
         ctx.strokeStyle = css('--hl'); ctx.lineWidth = drag === i ? 2 : 1.5;
         ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, H); ctx.stroke();
         // Lange Beschriftung nur, wenn sie bis zur nächsten Marke Platz hat; sonst nur die Nummer
@@ -137,31 +149,55 @@ const GE = (() => {
         const bx = Math.min(W - w, Math.max(lastR + 2, Math.max(0, x - (txt.length > 2 ? 0 : w / 2))));
         lastR = bx + w;
         ctx.fillStyle = css('--hl'); ctx.fillRect(bx, 0, w, 16);
-        ctx.fillStyle = '#111'; ctx.textAlign = 'left'; ctx.fillText(txt, bx + 5, 2);
+        ctx.fillStyle = '#111'; ctx.fillText(txt, bx + 5, 2);
       });
+      // Lage des Ausschnitts in der ganzen Aufnahme
+      if (zoomed()) {
+        ctx.fillStyle = css('--line'); ctx.fillRect(0, top - 2, W, 2);
+        ctx.fillStyle = css('--hl'); ctx.fillRect((v0 / dur()) * W, top - 2, Math.max(3, ((v1 - v0) / dur()) * W), 2);
+      }
     }
     const localX = (e) => e.clientX - canvas.getBoundingClientRect().left;
     const localY = (e) => e.clientY - canvas.getBoundingClientRect().top;
     const nearStart = (x, y) => y >= H - GRIP - 4 && x >= xOf(start) - 16 && x <= xOf(start) + 80;
     const near = (x, y) => {
-      if (y !== undefined && nearStart(x, y)) return START;
+      if (nearStart(x, y)) return START;
       let best = -1, bd = 22; marks.forEach((t, i) => { const d = Math.abs(xOf(t) - x); if (d < bd) { bd = d; best = i; } });
-      if (best < 0 && y !== undefined && Math.abs(xOf(start) - x) < 14) return START;
+      if (best < 0 && Math.abs(xOf(start) - x) < 14) return START;
       return best;
     };
+    // Gesten: Marke/Beginn ziehen; sonst ziehen = verschieben; zwei Finger oder Mausrad = zoomen
+    const pts = new Map();
+    let pan = null, pinch = null;
+    const pinchState = () => { const [p, q] = [...pts.values()]; return { dist: Math.max(10, Math.abs(p - q)), mid: (p + q) / 2 }; };
     canvas.addEventListener('pointerdown', (e) => {
       if (!data) return;
-      const i = near(localX(e), localY(e)); if (i === -1) return;
+      pts.set(e.pointerId, localX(e));
       try { canvas.setPointerCapture(e.pointerId); } catch {}
+      if (pts.size === 2) { // zweiter Finger: Ziehen abbrechen, zoomen
+        drag = PINCH; const ps = pinchState(); pinch = { ...ps, span: v1 - v0, tMid: tOf(ps.mid) }; draw(); return;
+      }
+      if (pts.size > 2) return;
+      const i = near(localX(e), localY(e));
+      if (i === -1) { drag = PAN; pan = { x: localX(e), v0, v1 }; e.preventDefault(); return; }
       drag = i; dragX = localX(e); draw(); e.preventDefault();
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (drag !== -1) { dragX = Math.max(0, Math.min(W, localX(e))); draw(); $('ge_waveInfo').textContent = drag === START ? `Beginn: ${tOf(dragX).toFixed(1)} s` : `Einsatz ${drag + 1}: ${tOf(dragX).toFixed(1)} s`; return; }
-      if (data) canvas.style.cursor = near(localX(e), localY(e)) !== -1 ? 'ew-resize' : '';
+      if (pts.has(e.pointerId)) pts.set(e.pointerId, localX(e));
+      if (drag === PINCH && pts.size >= 2) {
+        const ps = pinchState(), span = pinch.span * (pinch.dist / ps.dist), a = pinch.tMid - (ps.mid / W) * span;
+        setView(a, a + span); return;
+      }
+      if (drag === PAN) { if (zoomed()) { const dt = ((localX(e) - pan.x) / W) * (pan.v1 - pan.v0); setView(pan.v0 - dt, pan.v1 - dt); canvas.style.cursor = 'grabbing'; } return; }
+      if (drag >= 0 || drag === START) { dragX = Math.max(0, Math.min(W, localX(e))); draw(); $('ge_waveInfo').textContent = drag === START ? `Beginn: ${tOf(dragX).toFixed(1)} s` : `Einsatz ${drag + 1}: ${tOf(dragX).toFixed(1)} s`; return; }
+      if (data && e.pointerType === 'mouse') canvas.style.cursor = near(localX(e), localY(e)) !== -1 ? 'ew-resize' : zoomed() ? 'grab' : '';
     });
     const end = (e, cancel) => {
+      pts.delete(e.pointerId);
+      if (drag === PINCH) { if (pts.size === 0) drag = -1; return; }
+      if (drag === PAN) { drag = -1; canvas.style.cursor = ''; info(); return; }
       if (drag === -1) return;
-      const i = drag; drag = -1;
+      const i = drag; drag = -1; info();
       if (cancel) { draw(); return; }
       if (i === START) {
         const t = Math.round(Math.max(0, Math.min(dur() - 6, tOf(dragX))) * 10) / 10;
@@ -175,11 +211,28 @@ const GE = (() => {
     };
     canvas.addEventListener('pointerup', (e) => end(e, false));
     canvas.addEventListener('pointercancel', (e) => end(e, true));
+    canvas.addEventListener('wheel', (e) => {
+      if (!data) return;
+      e.preventDefault();
+      const d = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
+      if (Math.abs(e.deltaX) > Math.abs(d)) { const dt = (e.deltaX / W) * (v1 - v0); setView(v0 + dt, v1 + dt); return; }
+      zoomAt(tOf(localX(e)), Math.exp(d * 0.0015));
+    }, { passive: false });
+    canvas.addEventListener('dblclick', () => setView(0, dur()));
+    $('ge_zin').onclick = () => zoomAt((v0 + v1) / 2, 0.5);
+    $('ge_zout').onclick = () => zoomAt((v0 + v1) / 2, 2);
+    $('ge_zall').onclick = () => setView(0, dur());
     new ResizeObserver(resize).observe(canvas);
     return {
-      set(d, rate) { data = d; sr = rate; env = null; draw(); },
+      set(d, rate) {
+        data = d; sr = rate; v0 = 0; v1 = dur();
+        peak = 1e-9; for (let i = 0; i < d.length; i += 7) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+        draw(); info();
+      },
       setMarks(m, l, s) { marks = m.slice(); labels = l || []; segs = s || []; draw(); },
       setStart(t) { start = t || 0; draw(); },
+      // Ausschnitt auf einen Zeitpunkt richten (nur wenn hineingezoomt)
+      reveal(t) { if (zoomed() && (t < v0 || t > v1)) { const sp = v1 - v0; setView(t - sp * 0.3, t + sp * 0.7); } },
     };
   })();
 
@@ -290,7 +343,6 @@ const GE = (() => {
       const groups = VG.groupsOf(plan());
       const labels = ana.steps.map((s, i) => groups && groups[i] ? `${i + 1}: Gl. ${groups[i].join('+')}` : `${i + 1}`);
       wave.setMarks(ana.onsets, labels, ana.steps.map((s) => s.seg));
-      $('ge_waveInfo').textContent = '';
     }
     if (!ana) { $('ge_detail').hidden = true; return; }
     if (!a) $('ge_info').innerHTML = `Gespeichert: <strong>${esc(ana.file || 'Aufnahme')}</strong>${ana.start ? ` · ausgewertet ab ${ana.start.toFixed(1)} s` : ''} · Einsätze bei ${ana.onsets.map((t) => t.toFixed(1)).join(', ')} s. Um Marken zu verschieben, die Aufnahme erneut laden.`;
@@ -349,6 +401,7 @@ const GE = (() => {
   $('ge_rows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-step]'); if (!tr) return;
     detailStep = +tr.dataset.step; detailBell = tr.dataset.n ? +tr.dataset.n : null;
+    const ana = ge().ana; if (ana && ana.steps[detailStep]) wave.reveal(ana.steps[detailStep].t);
     [...$('ge_rows').rows].forEach((r) => r.classList.toggle('on', r === tr));
     renderDetail();
     $('ge_detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
