@@ -44,6 +44,11 @@ Unter den Geläut-Angaben wählt man die Art der Erfassung (wird pro Geläut ges
   3. **Ergebnis:** Oktave je Glocke. Passt die Tonhöhe nicht zur Nummer, erscheint ein Hinweis. Ein Tipp auf eine Zeile zeigt,
      was mit diesem Einsatz neu dazukam; dort kann man eine andere Spitze wählen. **Als Glocken übernehmen** trägt die Oktaven ein.
 
+**Desktop-Ton aufnehmen (nur Webapp am Computer):** Bei beiden Aufnahmen gibt es die Auswahl **Quelle: Mikrofon / Desktop-Ton**.
+Mit „Desktop-Ton“ wird aufgenommen, was der Computer gerade abspielt (z. B. ein Video oder eine Aufnahme im Player). Nach dem
+Start fragt der Browser, was freigegeben wird: unter Windows „Gesamter Bildschirm“ mit „Systemaudio teilen“, bei einem
+Browser-Tab „Tab-Audio teilen“. Nur Chrome und Edge geben dabei Ton frei. Aufgenommen wird nur der Ton, nicht das Bild.
+
 Die Motiverkennung läuft in beiden Arten; im Gesamtgeläut zeigt sie schon vor dem Übernehmen eine Vorschau.
 
 **Schreibweise der Töne:** Alle Tonnamen eines Geläuts werden einheitlich geschrieben – entweder mit Kreuz (ais° cis′ dis′ fis′) oder mit b (b° des′ es′ ges′). Automatisch wählt die App die Schreibweise mit den wenigsten Vorzeichen. Nach der Analyse lässt sich im Feld „Läutemotiv“ unter **Schreibweise nach** eine massgebende Glocke wählen und festlegen, wie diese heisst (z. B. b° oder ais°, h° oder ces′); alle anderen Töne richten sich danach. Unter **Sonderauswahl je Glocke** kann zusätzlich jede Glocke einzeln anders geschrieben werden (z. B. ces′ statt h°, auch his/fes/eis); das betrifft nur diese Glocke und ihre Teiltöne. Für Grenzfälle lässt sich dort auch der Halbton darunter oder darüber wählen (z. B. h° +11 statt c′ −5); die Abweichung in 1/16 wird angepasst, und die Glocke zählt auch für die Motiverkennung und den Rippen-Schlagton (Gewichtsschätzung) als dieser Ton. Die Wahl wird mit dem Geläut gespeichert.
@@ -99,7 +104,7 @@ Die App kommt ohne Build-Schritt aus: Der Ordner `www` wird so ausgeliefert, wie
 | `www/js/rechnung.js` | Berechnungskern: Töne, Nominal, Abweichungen, Rippe, Gewicht (wie Excel „Töne_Rippe“) |
 | `www/js/motive.js` | Läutemotive (aus der App „Glockenmotive“) und Erkennung des Motivs aus den Nominalen |
 | `www/js/spektrum.js` | FFT, Spitzensuche, Spektrum-Diagramm mit Zoom, Wellenform |
-| `www/js/aufnahme.js` | Mikrofon-Aufnahme, Erkennung von Übersteuerung, WAV-Export |
+| `www/js/aufnahme.js` | Aufnahme (Mikrofon oder Desktop-Ton), Erkennung von Übersteuerung, WAV-Export |
 | `www/js/vollgelaeut.js` | Gesamtgeläuteanalyse: Einsätze im Einläuten finden, neu hinzugekommene Teiltöne, Oktave je Glocke, Läuteplan |
 | `www/js/gesamt.js` | Bereich „Gesamtgeläut“: Läuteplan, Aufnahme, verschiebbare Einsatzmarken, Ergebnis übernehmen |
 | `www/js/app.js` | Zustand, Darstellung, Eingaben, Speichern auf dem Gerät |

@@ -1,27 +1,55 @@
 // ===== Aufnahme direkt im Browser / in der App (unbearbeitetes PCM, als WAV speicherbar) =====
 const Recorder = (() => {
   const supported = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext));
+  // Desktop-Ton über die Bildschirmfreigabe: nur im Desktop-Browser (nicht in der Android-App, nicht auf Mobilgeräten)
+  const systemSupported = () => {
+    const cap = window.Capacitor;
+    if (cap && cap.isNativePlatform && cap.isNativePlatform()) return false;
+    if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) return false;
+    return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && (window.AudioContext || window.webkitAudioContext));
+  };
 
   async function inputs() {
     try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput'); } catch { return []; }
   }
 
   const WORKLET = `class RecProc extends AudioWorkletProcessor {
-    process(inputs) { const ch = inputs[0] && inputs[0][0]; if (ch) this.port.postMessage(ch.slice(0)); return true; }
+    process(inputs) {
+      const inp = inputs[0]; if (!inp || !inp[0]) return true;
+      if (inp.length === 1) { this.port.postMessage(inp[0].slice(0)); return true; }
+      const out = new Float32Array(inp[0].length); // Stereo (Desktop-Ton) zu Mono mischen
+      for (const ch of inp) for (let i = 0; i < out.length; i++) out[i] += ch[i] / inp.length;
+      this.port.postMessage(out); return true;
+    }
   }
   registerProcessor('rec-proc', RecProc);`;
 
   // Öffnet das Mikrofon. Zuerst nur Pegelanzeige (mit 3 s Vorlauf-Puffer), record() startet die Aufnahme.
   // laut = true: Gerät darf die Verstärkung automatisch absenken (für sehr laute Glocken)
-  async function open({ deviceId = '', sampleRate = 48000, maxSeconds = 300, preroll = 3, laut = false, onLevel, onAutoStop } = {}) {
-    const constraints = {
-      audio: {
-        deviceId: deviceId ? { exact: deviceId } : undefined,
-        sampleRate: { ideal: sampleRate }, channelCount: { ideal: 1 },
-        echoCancellation: false, noiseSuppression: false, autoGainControl: !!laut,
-      },
-    };
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  // system = true: Desktop-Ton über die Bildschirmfreigabe statt Mikrofon
+  async function open({ deviceId = '', sampleRate = 48000, maxSeconds = 300, preroll = 3, laut = false, system = false, onLevel, onAutoStop, onEnded } = {}) {
+    let stream;
+    if (system) {
+      // Der Browser verlangt ein Bild dazu; es wird sofort wieder beendet.
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, sampleRate: { ideal: sampleRate } },
+        systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include',
+      });
+      stream.getVideoTracks().forEach((t) => t.stop());
+      if (!stream.getAudioTracks().length) {
+        stream.getTracks().forEach((t) => t.stop());
+        const e = new Error('Kein Ton freigegeben'); e.name = 'NoAudioError'; throw e;
+      }
+    } else {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: deviceId ? { exact: deviceId } : undefined,
+          sampleRate: { ideal: sampleRate }, channelCount: { ideal: 1 },
+          echoCancellation: false, noiseSuppression: false, autoGainControl: !!laut,
+        },
+      });
+    }
     const track = stream.getAudioTracks()[0];
     const AC = window.AudioContext || window.webkitAudioContext;
     let ctx;
@@ -70,6 +98,8 @@ const Recorder = (() => {
     };
     raf = requestAnimationFrame(tick);
     const settings = track.getSettings ? track.getSettings() : {};
+    // Freigabe im Browser beendet → Aufnahme beenden
+    track.addEventListener('ended', () => { if (!stopped) (onEnded || onAutoStop || (() => {}))(); });
     async function close() {
       stopped = true; cancelAnimationFrame(raf);
       try { src.disconnect(); node.disconnect(); } catch {}
@@ -77,7 +107,7 @@ const Recorder = (() => {
       try { await ctx.close(); } catch {}
     }
     return {
-      sampleRate: sr, label: track.label || 'Mikrofon',
+      sampleRate: sr, system, label: system ? 'Desktop-Ton' : track.label || 'Mikrofon',
       processing: { echo: settings.echoCancellation, noise: settings.noiseSuppression, agc: settings.autoGainControl },
       get recording() { return recording; },
       record() { recording = true; clipCount = 0; },
@@ -137,5 +167,17 @@ const Recorder = (() => {
     }
     return new Blob([buf], { type: 'audio/wav' });
   }
-  return { supported, inputs, open, clipping, wav };
+  // Verständliche Meldung, wenn Mikrofon bzw. Desktop-Ton nicht geöffnet werden konnte
+  function errorText(e, system) {
+    const n = e && e.name;
+    if (system) {
+      if (n === 'NoAudioError') return 'Es wurde kein Ton freigegeben. Im Freigabe-Dialog „Gesamter Bildschirm“ mit „Systemaudio teilen“ bzw. einen Tab mit „Tab-Audio teilen“ wählen. Firefox und Safari geben keinen Ton frei – dafür Chrome oder Edge verwenden.';
+      if (n === 'NotAllowedError' || n === 'AbortError') return 'Die Freigabe wurde abgebrochen oder nicht erlaubt.';
+      return 'Der Desktop-Ton konnte nicht geöffnet werden.';
+    }
+    if (n === 'NotAllowedError' || n === 'SecurityError') return 'Der Zugriff auf das Mikrofon wurde nicht erlaubt. Bitte in den Browser- bzw. App-Einstellungen freigeben.';
+    if (n === 'NotFoundError') return 'Kein Mikrofon gefunden.';
+    return 'Das Mikrofon konnte nicht geöffnet werden.';
+  }
+  return { supported, systemSupported, errorText, inputs, open, clipping, wav };
 })();

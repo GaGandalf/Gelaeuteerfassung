@@ -486,6 +486,12 @@ const GE = (() => {
   const RC = { h: null, last: null, ledT: 0 };
   const pctDb = (db) => (db === -Infinity ? 0 : Math.max(0, Math.min(100, ((db + 60) / 60) * 100)));
   $('ge_recOpen').hidden = !Recorder.supported();
+  $('ge_rSrcL').hidden = !Recorder.systemSupported();
+  const isSys = () => !$('ge_rSrcL').hidden && $('ge_rSrc').value === 'system';
+  const srcUi = () => { const s = isSys(); $('ge_rLoudL').hidden = s; $('ge_rSysHelp').hidden = !s; };
+  { const v = lsGet('gelaeut-rec-ge'); if (v && v.Src && $('ge_rSrc').querySelector(`option[value="${v.Src}"]`)) $('ge_rSrc').value = v.Src; }
+  srcUi();
+  $('ge_rSrc').addEventListener('change', (e) => { e.stopPropagation(); srcUi(); lsSet('gelaeut-rec-ge', { Src: $('ge_rSrc').value }); });
   function level(l) {
     $('ge_rTime').textContent = fmtT(l.seconds);
     const f = $('ge_rFill'); f.style.width = pctDb(l.db) + '%';
@@ -499,10 +505,9 @@ const GE = (() => {
   }
   async function startRec() {
     try {
-      RC.h = await Recorder.open({ sampleRate: 48000, maxSeconds: +$('ge_rMax').value, preroll: 1, laut: $('ge_rLoud').checked, onLevel: level, onAutoStop: () => stopRec() });
+      RC.h = await Recorder.open({ sampleRate: 48000, maxSeconds: +$('ge_rMax').value, preroll: 1, laut: $('ge_rLoud').checked, system: isSys(), onLevel: level, onAutoStop: () => stopRec(), onEnded: () => stopRec() });
     } catch (e) {
-      const msg = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'Der Zugriff auf das Mikrofon wurde nicht erlaubt. Bitte in den Browser- bzw. App-Einstellungen freigeben.' : 'Das Mikrofon konnte nicht geöffnet werden.';
-      $('ge_rStatus').innerHTML = `<span class="err">${msg}</span>`; return;
+      $('ge_rStatus').innerHTML = `<span class="err">${esc(Recorder.errorText(e, isSys()))}</span>`; return;
     }
     RC.h.record();
     $('ge_rBtn').classList.add('on'); $('ge_rBtnTxt').textContent = 'Aufnahme beenden'; $('ge_rAfter').hidden = true;

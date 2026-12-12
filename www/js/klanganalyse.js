@@ -153,11 +153,19 @@ const KA = (() => {
   const fmtT = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
   const pctDb = (db) => (db === -Infinity ? 0 : Math.max(0, Math.min(100, ((db + 60) / 60) * 100)));
   $('ka_recOpen').hidden = !Recorder.supported();
+  $('ka_rSrcL').hidden = !Recorder.systemSupported();
+  const isSys = () => !$('ka_rSrcL').hidden && $('ka_rSrc').value === 'system';
+  const srcUi = () => { const s = isSys(); $('ka_rDevL').hidden = s; $('ka_rLoudL').hidden = s; $('ka_rSysHelp').hidden = !s; };
   const rp = lsGet(recPrefKey);
-  if (rp) { for (const k of ['Rate', 'Bits', 'Max']) if (rp[k] && $('ka_r' + k).querySelector(`option[value="${rp[k]}"]`)) $('ka_r' + k).value = rp[k]; $('ka_rLoud').checked = !!rp.Loud; }
-  ['ka_rRate', 'ka_rBits', 'ka_rMax', 'ka_rLoud', 'ka_rDev'].forEach((id) => $(id).addEventListener('change', (e) => {
+  if (rp) {
+    for (const k of ['Rate', 'Bits', 'Max', 'Src']) if (rp[k] && $('ka_r' + k).querySelector(`option[value="${rp[k]}"]`)) $('ka_r' + k).value = rp[k];
+    $('ka_rLoud').checked = !!rp.Loud;
+  }
+  srcUi();
+  ['ka_rRate', 'ka_rBits', 'ka_rMax', 'ka_rLoud', 'ka_rDev', 'ka_rSrc'].forEach((id) => $(id).addEventListener('change', async (e) => {
     e.stopPropagation();
-    lsSet(recPrefKey, { Rate: $('ka_rRate').value, Bits: $('ka_rBits').value, Max: $('ka_rMax').value, Loud: $('ka_rLoud').checked });
+    lsSet(recPrefKey, { Rate: $('ka_rRate').value, Bits: $('ka_rBits').value, Max: $('ka_rMax').value, Loud: $('ka_rLoud').checked, Src: $('ka_rSrc').value });
+    if (id === 'ka_rSrc') { srcUi(); if (R.h && !R.h.recording) { await closeMic(); $('ka_rStatus').textContent = 'Quelle gewechselt.'; } }
   }));
   async function fillDevices() {
     const list = await Recorder.inputs(), sel = $('ka_rDev'), cur = sel.value;
@@ -173,16 +181,21 @@ const KA = (() => {
   }
   function micInfo(h) {
     const want = +$('ka_rRate').value, p = h.processing;
-    const forced = [p.echo, p.noise].some((x) => x === true) || (!$('ka_rLoud').checked && p.agc === true);
-    return `<b>${esc(h.label)}</b> · <b>${(h.sampleRate / 1000).toFixed(1)} kHz</b>${h.sampleRate !== want ? ` (gewünscht ${(want / 1000).toFixed(1)} kHz, vom Gerät nicht unterstützt)` : ''}${$('ka_rLoud').checked ? ' · Verstärkung automatisch' : ''}${forced ? ' · <span class="err">Das Gerät lässt die Tonbearbeitung nicht ganz abschalten.</span>' : ''}`;
+    const forced = !h.system && ([p.echo, p.noise].some((x) => x === true) || (!$('ka_rLoud').checked && p.agc === true));
+    return `<b>${esc(h.label)}</b> · <b>${(h.sampleRate / 1000).toFixed(1)} kHz</b>${h.sampleRate !== want ? ` (gewünscht ${(want / 1000).toFixed(1)} kHz, vom Gerät nicht unterstützt)` : ''}${!h.system && $('ka_rLoud').checked ? ' · Verstärkung automatisch' : ''}${forced ? ' · <span class="err">Das Gerät lässt die Tonbearbeitung nicht ganz abschalten.</span>' : ''}`;
   }
   async function openMic() {
     try {
-      R.h = await Recorder.open({ deviceId: $('ka_rDev').value, sampleRate: +$('ka_rRate').value, maxSeconds: +$('ka_rMax').value, laut: $('ka_rLoud').checked, onLevel: level, onAutoStop: () => stopRec() });
-      fillDevices(); return R.h;
+      const system = isSys();
+      R.h = await Recorder.open({
+        deviceId: $('ka_rDev').value, sampleRate: +$('ka_rRate').value, maxSeconds: +$('ka_rMax').value, laut: $('ka_rLoud').checked, system,
+        onLevel: level, onAutoStop: () => stopRec(),
+        onEnded: async () => { if (R.h && R.h.recording) stopRec(); else { await closeMic(); $('ka_rStatus').textContent = 'Die Freigabe wurde beendet.'; } },
+      });
+      if (!system) fillDevices();
+      return R.h;
     } catch (e) {
-      const msg = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'Der Zugriff auf das Mikrofon wurde nicht erlaubt. Bitte in den Browser- bzw. App-Einstellungen freigeben.' : e && e.name === 'NotFoundError' ? 'Kein Mikrofon gefunden.' : 'Das Mikrofon konnte nicht geöffnet werden.';
-      $('ka_rStatus').innerHTML = `<span class="err">${msg}</span>`; return null;
+      $('ka_rStatus').innerHTML = `<span class="err">${esc(Recorder.errorText(e, isSys()))}</span>`; return null;
     }
   }
   function resetRecUi() {
