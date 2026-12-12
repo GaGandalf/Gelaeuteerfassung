@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Geläut">
-<link rel="stylesheet" href="css/app.css?v=29">
+<link rel="stylesheet" href="css/app.css?v=30">
 </head>
 <body>
 <div class="wrap">
@@ -172,8 +172,9 @@
 
           <div class="ka-rec" id="ge_rec" hidden>
             <div class="ctrl">
+              <label id="ge_rSrcL" hidden>Quelle<select id="ge_rSrc"><option value="mic" selected>Mikrofon</option><option value="system">Desktop-Ton</option></select></label>
               <label>Höchstdauer<select id="ge_rMax"><option value="180">3 min</option><option value="300" selected>5 min</option><option value="600">10 min</option></select></label>
-              <label class="chk" title="Das Gerät darf die Mikrofon-Verstärkung selbst absenken."><input type="checkbox" id="ge_rLoud"> Sehr laut: Verstärkung automatisch absenken</label>
+              <label class="chk" id="ge_rLoudL" title="Das Gerät darf die Mikrofon-Verstärkung selbst absenken."><input type="checkbox" id="ge_rLoud"> Sehr laut: Verstärkung automatisch absenken</label>
             </div>
             <div class="rec-row">
               <button class="btn rec-btn" id="ge_rBtn" type="button"><span class="dot"></span><span id="ge_rBtnTxt">Aufnahme starten</span></button>
@@ -186,6 +187,7 @@
               <div class="mscale"><span style="left:0;transform:none">−60 dB</span><span style="left:33.3%">−40</span><span style="left:66.7%">−20</span><span style="left:90%">−6</span><span style="left:100%">0</span></div>
             </div>
             <div class="rec-status" id="ge_rStatus">Aufnahme starten, bevor die erste Glocke einsetzt, und laufen lassen, bis alle Glocken einige Sekunden zusammen läuten.</div>
+            <p class="dim" id="ge_rSysHelp" hidden>Desktop-Ton: Nach dem Start fragt der Browser, was freigegeben wird. Unter Windows „Gesamter Bildschirm“ und „Systemaudio teilen“ wählen; spielt die Aufnahme in einem Browser-Tab (z.&nbsp;B. ein Video), diesen Tab mit „Tab-Audio teilen“. Auf dem Mac geht je nach System nur der Ton eines Tabs. Nur Chrome und Edge geben Ton frei. Es wird nur der Ton aufgenommen, das Bild nicht.</p>
             <div class="rec-row" id="ge_rAfter" hidden><button class="btn small" id="ge_rSave" type="button">Aufnahme als WAV speichern</button></div>
           </div>
 
@@ -284,11 +286,12 @@
 
           <div class="ka-rec" id="ka_rec" hidden>
             <div class="ctrl">
-              <label>Mikrofon<select id="ka_rDev"><option value="">Standard-Mikrofon</option></select></label>
+              <label id="ka_rSrcL" hidden>Quelle<select id="ka_rSrc"><option value="mic" selected>Mikrofon</option><option value="system">Desktop-Ton</option></select></label>
+              <label id="ka_rDevL">Mikrofon<select id="ka_rDev"><option value="">Standard-Mikrofon</option></select></label>
               <label>Abtastrate<select id="ka_rRate"><option value="44100">44.1 kHz</option><option value="48000" selected>48 kHz</option><option value="96000">96 kHz</option></select></label>
               <label>WAV-Bittiefe<select id="ka_rBits"><option value="16">16 Bit</option><option value="24" selected>24 Bit</option></select></label>
               <label>Höchstdauer<select id="ka_rMax"><option value="30">30 s</option><option value="60" selected>1 min</option><option value="120">2 min</option><option value="300">5 min</option></select></label>
-              <label class="chk" title="Das Gerät darf die Mikrofon-Verstärkung selbst absenken. Nur verwenden, wenn die Aufnahme trotz Abstand übersteuert."><input type="checkbox" id="ka_rLoud"> Sehr laut: Verstärkung automatisch absenken</label>
+              <label class="chk" id="ka_rLoudL" title="Das Gerät darf die Mikrofon-Verstärkung selbst absenken. Nur verwenden, wenn die Aufnahme trotz Abstand übersteuert."><input type="checkbox" id="ka_rLoud"> Sehr laut: Verstärkung automatisch absenken</label>
             </div>
             <div class="rec-row">
               <button class="btn small mon" id="ka_rMon" type="button">Pegel prüfen</button>
@@ -302,6 +305,7 @@
               <div class="mscale"><span style="left:0;transform:none">−60 dB</span><span style="left:33.3%">−40</span><span style="left:66.7%">−20</span><span style="left:90%">−6</span><span style="left:100%">0</span></div>
             </div>
             <div class="rec-status" id="ka_rStatus">Tipp: Zuerst „Pegel prüfen“ und die Glocke einmal anschlagen lassen. Beim ersten Start fragt das Gerät nach dem Mikrofon.</div>
+            <p class="dim" id="ka_rSysHelp" hidden>Desktop-Ton: Nach dem Start fragt der Browser, was freigegeben wird. Unter Windows „Gesamter Bildschirm“ und „Systemaudio teilen“ wählen; spielt die Aufnahme in einem Browser-Tab (z.&nbsp;B. ein Video), diesen Tab mit „Tab-Audio teilen“. Auf dem Mac geht je nach System nur der Ton eines Tabs. Nur Chrome und Edge geben Ton frei. Es wird nur der Ton aufgenommen, das Bild nicht.</p>
             <div class="rec-row" id="ka_rAfter" hidden><button class="btn small" id="ka_rSave" type="button">Aufnahme als WAV speichern</button></div>
             <details class="help">
               <summary>Tipps für laute Glocken</summary>
@@ -434,19 +438,19 @@
 
 <!-- Reihenfolge wichtig: Daten → Rechnung → Bausteine → Oberfläche → Start.
      ?v= muss zu VERSION in sw.js passen, damit nie alte und neue Dateien gemischt werden. -->
-<script src="jszip.min.js?v=29"></script>
-<script src="js/daten.js?v=29"></script>
-<script src="js/rechnung.js?v=29"></script>
-<script src="js/motive.js?v=29"></script>
-<script src="js/spektrum.js?v=29"></script>
-<script src="js/aufnahme.js?v=29"></script>
-<script src="js/vollgelaeut.js?v=29"></script>
-<script src="js/app.js?v=29"></script>
-<script src="js/export.js?v=29"></script>
-<script src="js/dropbox.js?v=29"></script>
-<script src="js/klanganalyse.js?v=29"></script>
-<script src="js/gesamt.js?v=29"></script>
-<script src="js/start.js?v=29"></script>
+<script src="jszip.min.js?v=30"></script>
+<script src="js/daten.js?v=30"></script>
+<script src="js/rechnung.js?v=30"></script>
+<script src="js/motive.js?v=30"></script>
+<script src="js/spektrum.js?v=30"></script>
+<script src="js/aufnahme.js?v=30"></script>
+<script src="js/vollgelaeut.js?v=30"></script>
+<script src="js/app.js?v=30"></script>
+<script src="js/export.js?v=30"></script>
+<script src="js/dropbox.js?v=30"></script>
+<script src="js/klanganalyse.js?v=30"></script>
+<script src="js/gesamt.js?v=30"></script>
+<script src="js/start.js?v=30"></script>
 <script>
   // Offline-Cache für die Web-App (nicht in der Android-App)
   if ('serviceWorker' in navigator && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) {
